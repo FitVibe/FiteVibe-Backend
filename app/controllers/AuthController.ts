@@ -13,6 +13,12 @@ export default class AuthController {
     userValidator: UserValidator;
     credentialsValidator: CredentialsValidator
 
+    private static readonly SIGNUP_FIELDS = [
+        "username", "first_name", "last_name", "email", "password", "account_type",
+        "age", "gender", "city", "country", "profile_image", "client",
+    ] as const;
+    private static readonly SIGNUP_ACCOUNT_TYPES: string[] = ["client", "coach"];
+
     constructor(userService: UserService, userValidator: UserValidator, credentialsValidator: CredentialsValidator) {
         this.userService = userService;
         this.userValidator = userValidator;
@@ -20,10 +26,23 @@ export default class AuthController {
     }
 
     signup = async (req: Request, res: Response): Promise<void> => {
-        const user: UserEntity = req.body
+        // Copy only the fields a new account may set. Taking req.body whole would let
+        // a caller pick their own subscriptionTier, email_verified or assignedCoachId.
+        const body = req.body ?? {};
+        const user = {} as UserEntity;
+        for (const field of AuthController.SIGNUP_FIELDS) {
+            if (body[field] !== undefined) (user as any)[field] = body[field];
+        }
+
         const result: ValidatorResult = this.userValidator.validate(user);
         if (!result.is_valid) {
             res.status(200).json({ status: "error", message: "missing properties", errors: result.messages });
+            return;
+        }
+
+        // Admin accounts are never created through public sign-up.
+        if (!AuthController.SIGNUP_ACCOUNT_TYPES.includes(user.account_type)) {
+            res.status(200).json({ status: "error", message: "account_type must be client or coach" });
             return;
         }
 
@@ -41,6 +60,9 @@ export default class AuthController {
 
         const salt = bcrypt.genSaltSync();
         const hashed_passowrd = await bcrypt.hash(user.password, salt);
+
+        // A coach from public sign-up waits for an admin before they can sign in.
+        if (user.account_type === "coach") user.coachApproval = "pending";
 
         const create_user = await this.userService.createUser({ ...user, password: hashed_passowrd })
         if (!create_user) {
@@ -65,7 +87,11 @@ export default class AuthController {
                 return next(err);  
             }
             if (!user) {
-                return res.status(401).json({ status: "error", message: info ? info.message : "Invalid credentials" });
+                // A code lets the apps explain why: wrong password (401) or an account that may not sign in (403).
+                if (info?.code) {
+                    return res.status(403).json({ status: "error", message: info.message, code: info.code });
+                }
+                return res.status(401).json({ status: "error", message: info ? info.message : "Invalid credentials", code: "invalid_credentials" });
             }
     
             req.logIn(user, (loginErr: any) => {

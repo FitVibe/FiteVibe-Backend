@@ -6,7 +6,9 @@ import NotificationController from "./controllers/NotificationController";
 import SettingsController from "./controllers/SettingsController";
 import ProfileController from "./controllers/ProfileController";
 import SubscriptionController from "./controllers/SubscriptionController";
-import { userService, homeService, waterService, challengeService, challengeCommunityService, notificationService, settingsService, subscriptionService } from "./services";
+import AdminController from "./controllers/AdminController";
+import UploadController from "./controllers/UploadController";
+import { userService, homeService, waterService, challengeService, challengeCommunityService, notificationService, settingsService, subscriptionService, adminUserService, auditService } from "./services";
 import { userValidator } from "./validators";
 import { credentialsValidator } from "./validators";
 
@@ -18,3 +20,5 @@ export const notificationController = new NotificationController(notificationSer
 export const settingsController = new SettingsController(settingsService);
 export const profileController = new ProfileController(userService);
 export const subscriptionController = new SubscriptionController(subscriptionService);
+export const adminController = new AdminController(adminUserService, auditService);
+export const uploadController = new UploadController(auditService);

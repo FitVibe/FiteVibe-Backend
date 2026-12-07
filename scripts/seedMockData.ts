@@ -373,6 +373,7 @@ async function seed() {
     if (!user) {
         console.log(`Creating test user "${testUsername}"...`);
         const hashedPassword = await bcrypt.hash('password123', 10);
+        // admin pass: 07Lj9xtXtR_5G1t9
         user = await User.create({
             username: testUsername,
             email: 'testuser@fitvibe.com',

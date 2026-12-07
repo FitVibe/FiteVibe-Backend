@@ -19,6 +19,12 @@ export interface UserEntity extends Document {
     subscriptionTier?: SubscriptionTier;
     subscriptionStatus?: string;
     assignedCoachId?: Types.ObjectId;
+    accountStatus?: AccountStatus;
+    coachApproval?: CoachApproval;
+    createdAt?: Date;
+    updatedAt?: Date;
 }
 
-export type AccountType = 'client' | 'coach' | 'admin';
+export type AccountType = 'client' | 'coach' | 'admin';
+export type AccountStatus = 'active' | 'suspended';
+export type CoachApproval = 'pending' | 'approved' | 'rejected';

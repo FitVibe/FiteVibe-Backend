@@ -23,6 +23,8 @@ import NotificationService from "./services/NotificationService";
 import SettingsService from "./services/SettingsService";
 import SubscriptionService from "./services/SubscriptionService";
 import { PaymentGatewayFactory } from "@/infrastructure/gateways/PaymentGatewayFactory";
+import AuditService from "./services/AuditService";
+import AdminUserService from "./services/AdminUserService";
 
 const mongoDBInstance = new MongoDBDatabase();
 
@@ -42,6 +44,8 @@ export const userService = new UserService(mongoDBInstance, User, Client, UserSe
 export const settingsService = new SettingsService(UserSettings, User);
 export const waterService = new WaterService(mongoDBInstance, UserSettings, DrinkWaterTask, DailyTasks);
 export const subscriptionService = new SubscriptionService(subscriptionRepository, userRepository, paymentGateway);
+export const auditService = new AuditService();
+export const adminUserService = new AdminUserService(auditService);
 
 export const notificationService = new NotificationService(
     notificationRepository,

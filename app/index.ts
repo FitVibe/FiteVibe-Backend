@@ -1,4 +1,6 @@
-import 'module-alias/register';
+// '@/…' imports resolve through tsconfig-paths in development (nodemon/ts-node) and through
+// module-alias in production (`npm start` runs node -r module-alias/register). Registering
+// module-alias here as well sent development imports to the stale compiled code in dist/.
 import express from 'express';
 import fileUpload from 'express-fileupload';
 import session from 'express-session';
@@ -23,7 +25,8 @@ app.post(
     subscriptionController.handleWebhook
 );
 
-app.use(fileUpload());
+// Upload size ceiling for any route; /api/uploads applies tighter per-type limits.
+app.use(fileUpload({ limits: { fileSize: 100 * 1024 * 1024 }, abortOnLimit: true }));
 app.use(express.json());
 
 app.use(session({

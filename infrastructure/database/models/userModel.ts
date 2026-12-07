@@ -88,7 +88,34 @@ const userSchema = new Schema<UserEntity>({
         ref: 'User',
         required: false,
     },
+    // Admins can suspend any account; a suspended account cannot sign in.
+    // Accounts created before this field existed have no value and count as active.
+    accountStatus: {
+        type: String,
+        enum: ['active', 'suspended'],
+        default: 'active',
+        required: false,
+    },
+    // Coach accounts from public sign-up start as 'pending' until an admin decides.
+    // Coaches created before this field existed have no value and count as approved.
+    coachApproval: {
+        type: String,
+        enum: ['pending', 'approved', 'rejected'],
+        required: false,
+    },
+}, {
+    // createdAt / updatedAt. Older users have neither; their sign-up time is in their _id.
+    timestamps: true,
 });
+
+// Never send the password hash to a client: strip it whenever a user document
+// is serialised (res.json, JSON.stringify) or converted with toObject().
+const hidePassword = (_doc: unknown, ret: Record<string, any>) => {
+    delete ret.password;
+    return ret;
+};
+userSchema.set('toJSON', { transform: hidePassword });
+userSchema.set('toObject', { transform: hidePassword });
 
 const User = model<UserEntity>('User', userSchema);
 

@@ -4,6 +4,7 @@ import bcrypt from 'bcrypt';
 import User from "../database/models/userModel";
 import { MongoDBDatabase } from '../database/MongoDatabase';
 import { Model } from 'mongoose';
+import { accountAccessBlock } from './accountAccess';
 
 // Initialize the database
 const db = new MongoDBDatabase();
@@ -30,6 +31,12 @@ passport.use(new LocalStrategy(async function verify(username: string, password:
             return done(null, false, { message: 'Incorrect username or password.' });
         }
 
+        // Right password, but the account may not sign in (suspended, or a coach awaiting approval).
+        const block = accountAccessBlock(foundUser);
+        if (block) {
+            return done(null, false, block);
+        }
+
         return done(null, foundUser);
     } catch (err) {
         return done(err);
@@ -43,7 +50,9 @@ passport.serializeUser((user: any, done: any) => {
 passport.deserializeUser(async (id: string, done: any) => {
     try {
         const user = await db.query(User as Model<any>, { _id: id });
-        done(null, user && user.length > 0 ? user[0] : null);
+        const found = user && user.length > 0 ? user[0] : null;
+        // An account suspended (or a coach rejected) after signing in loses its session here.
+        done(null, found && !accountAccessBlock(found) ? found : false);
     } catch (err) {
         done(err);
     }

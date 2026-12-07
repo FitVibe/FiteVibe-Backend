@@ -6,6 +6,8 @@ import settingsRouter from "./settingsRouter";
 import challengeRouter from "./challengeRouter";
 import notificationRouter from "./notificationRouter";
 import subscriptionRouter from "./subscriptionRouter";
+import adminRouter from "./adminRouter";
+import uploadRouter from "./uploadRouter";
 
 const router = Router();
 
@@ -20,5 +22,7 @@ router.use("/settings", settingsRouter);
 router.use("/challenges", challengeRouter);
 router.use("/notifications", notificationRouter);
 router.use("/subscriptions", subscriptionRouter);
+router.use("/admin", adminRouter);
+router.use("/uploads", uploadRouter);
 
 export default router;
