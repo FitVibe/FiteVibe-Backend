@@ -25,6 +25,9 @@ import SubscriptionService from "./services/SubscriptionService";
 import { PaymentGatewayFactory } from "@/infrastructure/gateways/PaymentGatewayFactory";
 import AuditService from "./services/AuditService";
 import AdminUserService from "./services/AdminUserService";
+import ContentChallengeService from "./services/ContentChallengeService";
+import LibraryService from "./services/LibraryService";
+import DailyPlanService from "./services/DailyPlanService";
 
 const mongoDBInstance = new MongoDBDatabase();
 
@@ -46,6 +49,9 @@ export const waterService = new WaterService(mongoDBInstance, UserSettings, Drin
 export const subscriptionService = new SubscriptionService(subscriptionRepository, userRepository, paymentGateway);
 export const auditService = new AuditService();
 export const adminUserService = new AdminUserService(auditService);
+export const contentChallengeService = new ContentChallengeService(auditService);
+export const libraryService = new LibraryService(auditService);
+export const dailyPlanService = new DailyPlanService(auditService);
 
 export const notificationService = new NotificationService(
     notificationRepository,

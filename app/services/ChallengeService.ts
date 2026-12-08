@@ -83,6 +83,11 @@ export default class ChallengeService {
         }
 
         const user = await this.userRepo.findById(userId);
+        // Drafts and archived challenges stay private to staff, who preview them.
+        const isStaff = (user as any)?.account_type === 'admin' || (user as any)?.account_type === 'coach';
+        if (!challenge.isPublished && !isStaff) {
+            throw new Error('Challenge not found');
+        }
         const isPremiumUser = user?.subscriptionTier === 'ultimate' || (user as any)?.account_type === 'premium' || (user as any)?.client?.account_type === 'premium';
         const isLocked = challenge.accessType === 'premium' && !isPremiumUser;
 

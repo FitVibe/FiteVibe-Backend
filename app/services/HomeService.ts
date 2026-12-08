@@ -294,7 +294,33 @@ export default class HomeService {
     }
 
     public async logMealStatus(userId: string, planId: string, mealType: string, status: string) {
-        const plan = await this.dailyMealsRepo.updateMealStatus(planId, mealType, status);
+        const source = await this.dailyMealsRepo.findById(planId);
+        if (!source || (source.userId && String(source.userId) !== userId)) {
+            throw new Error('Daily meals plan not found or invalid meal type');
+        }
+
+        let targetId = planId;
+        if (!source.userId) {
+            // A shared template: log on the member's own copy for that day, never on the template itself.
+            const { start, end } = HomeService.dayBounds(source.date);
+            let own = await this.dailyMealsRepo.findTodayMealsPlanForUser(userId, start, end);
+            if (!own) {
+                own = await this.dailyMealsRepo.create({
+                    userId: new Types.ObjectId(userId) as any,
+                    date: source.date,
+                    isFree: source.isFree,
+                    is_complete: false,
+                    meals: source.meals.map((item: any) => ({
+                        meal_type: item.meal_type,
+                        mealId: item.mealId?._id || item.mealId,
+                        status: 'pending',
+                    })) as any,
+                });
+            }
+            targetId = String(own._id);
+        }
+
+        const plan = await this.dailyMealsRepo.updateMealStatus(targetId, mealType, status);
         if (!plan) {
             throw new Error('Daily meals plan not found or invalid meal type');
         }
@@ -307,13 +333,18 @@ export default class HomeService {
 
     public async completeWorkout(userId: string, plannerId: string) {
         const planner = await this.dailyTrainingPlannerRepo.findById(plannerId);
-        if (!planner) {
+        if (!planner || (planner.userId && String(planner.userId) !== userId)) {
             throw new Error('Daily training planner not found');
         }
 
         let updatedPlanner;
+        const { start, end } = HomeService.dayBounds(planner.date);
+        const ownCopy = planner.userId ? null : await this.dailyTrainingPlannerRepo.findTodayPlannerForUser(userId, start, end);
 
-        if (!planner.userId) {
+        if (ownCopy) {
+            // Already copied for this member that day: complete that copy instead of making another.
+            updatedPlanner = await this.dailyTrainingPlannerRepo.update(String(ownCopy._id), { isCompleted: true });
+        } else if (!planner.userId) {
             // Shared/free system planner — clone for this specific user
             const exercisesClean = planner.exercises.map((item: any) => ({
                 workoutId: item.workoutId?._id || item.workoutId,
@@ -343,6 +374,13 @@ export default class HomeService {
         await clearUserDailyMeasures(userId);
 
         return updatedPlanner;
+    }
+
+    /** Midnight-to-midnight (UTC) around a plan's date, as the home screen queries it. */
+    private static dayBounds(date: Date) {
+        const d = new Date(date);
+        const start = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+        return { start, end: new Date(start.getTime() + 24 * 60 * 60 * 1000) };
     }
 
     public async getPlannerDetails(plannerId: string) {

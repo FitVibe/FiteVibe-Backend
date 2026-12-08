@@ -28,6 +28,7 @@ export interface ChallengeEntity extends Document {
     challengeType: 'type1_system_daily_tasks' | 'type2_coach_custom_tasks';
     dailyTasks?: ChallengeTask[];
     participantsCount: number;
+    archivedAt?: Date;
     createdAt?: Date;
     updatedAt?: Date;
 }

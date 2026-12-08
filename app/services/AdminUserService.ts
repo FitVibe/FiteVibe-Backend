@@ -363,7 +363,7 @@ export default class AdminUserService {
         if (user.account_type === 'coach') {
             const authored = await Challenge.countDocuments({ createdBy: id });
             if (authored > 0) {
-                throw new HttpError(409, 'coach_has_challenges', `This coach created ${authored} challenge(s) that members follow. Suspend the account instead.`);
+                throw new HttpError(409, 'coach_has_challenges', `This coach created ${authored} challenge(s), so the account can't be deleted. Suspend it instead.`);
             }
         }
 

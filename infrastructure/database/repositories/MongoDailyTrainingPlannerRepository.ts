@@ -46,7 +46,9 @@ export class MongoDailyTrainingPlannerRepository implements IDailyTrainingPlanne
     }
 
     async findLatestFreePlanner(): Promise<DailyTrainingPlannerEntity | null> {
-        return await DailyTrainingPlanner.findOne({ isFree: true })
+        // Templates only (a member's own copy must never be served to someone else),
+        // and never one scheduled for a later day.
+        return await DailyTrainingPlanner.findOne({ isFree: true, date: { $lte: new Date() }, $or: [{ userId: { $exists: false } }, { userId: null }] })
             .sort({ date: -1 })
             .populate('exercises.workoutId');
     }

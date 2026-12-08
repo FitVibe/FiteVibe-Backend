@@ -14,13 +14,35 @@ export type AuditAction =
     | 'user.deleted'
     | 'coach.approved'
     | 'coach.rejected'
-    | 'file.uploaded';
+    | 'file.uploaded'
+    | 'challenge.created'
+    | 'challenge.updated'
+    | 'challenge.published'
+    | 'challenge.unpublished'
+    | 'challenge.archived'
+    | 'challenge.restored'
+    | 'challenge.deleted'
+    | 'workout.created'
+    | 'workout.updated'
+    | 'workout.deleted'
+    | 'meal.created'
+    | 'meal.updated'
+    | 'meal.deleted'
+    | 'training_plan.created'
+    | 'training_plan.updated'
+    | 'training_plan.deleted'
+    | 'meal_plan.created'
+    | 'meal_plan.updated'
+    | 'meal_plan.deleted';
+
+export const AUDIT_TARGETS = ['user', 'file', 'challenge', 'workout', 'meal', 'training_plan', 'meal_plan'] as const;
+export type AuditTarget = (typeof AUDIT_TARGETS)[number];
 
 export interface AuditLogEntity {
     _id?: Types.ObjectId;
     actorId: Types.ObjectId;
     action: AuditAction;
-    targetType: 'user' | 'file';
+    targetType: AuditTarget;
     targetId?: Types.ObjectId;
     targetLabel?: string;
     changes?: Record<string, { from: unknown; to: unknown }>;
@@ -31,7 +53,7 @@ const auditLogSchema = new Schema<AuditLogEntity>(
     {
         actorId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
         action: { type: String, required: true },
-        targetType: { type: String, required: true, enum: ['user', 'file'] },
+        targetType: { type: String, required: true, enum: AUDIT_TARGETS },
         targetId: { type: Schema.Types.ObjectId, required: false },
         targetLabel: { type: String, required: false },
         changes: { type: Schema.Types.Mixed, required: false },

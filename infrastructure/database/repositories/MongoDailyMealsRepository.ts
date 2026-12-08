@@ -46,7 +46,9 @@ export class MongoDailyMealsRepository implements IDailyMealsRepository {
     }
 
     async findLatestFreeMealsPlan(): Promise<DailyMealsEntity | null> {
-        return await DailyMeals.findOne({ isFree: true })
+        // Templates only (a member's own copy must never be served to someone else),
+        // and never one scheduled for a later day.
+        return await DailyMeals.findOne({ isFree: true, date: { $lte: new Date() }, $or: [{ userId: { $exists: false } }, { userId: null }] })
             .sort({ date: -1 })
             .populate('meals.mealId');
     }

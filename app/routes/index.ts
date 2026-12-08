@@ -8,6 +8,7 @@ import notificationRouter from "./notificationRouter";
 import subscriptionRouter from "./subscriptionRouter";
 import adminRouter from "./adminRouter";
 import uploadRouter from "./uploadRouter";
+import contentRouter from "./contentRouter";
 
 const router = Router();
 
@@ -24,5 +25,6 @@ router.use("/notifications", notificationRouter);
 router.use("/subscriptions", subscriptionRouter);
 router.use("/admin", adminRouter);
 router.use("/uploads", uploadRouter);
+router.use("/content", contentRouter);
 
 export default router;

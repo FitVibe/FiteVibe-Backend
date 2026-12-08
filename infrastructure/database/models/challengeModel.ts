@@ -15,6 +15,11 @@ const challengeTaskSchema = new Schema({
     targetPoints: { type: Number, required: true, default: 20 },
 }, { _id: false });
 
+/** Drafts may be incomplete; these fields become required once a challenge is published. */
+function requiredWhenPublished(this: { isPublished?: boolean }) {
+    return Boolean(this.isPublished);
+}
+
 export const challengeSchema = new Schema<ChallengeEntity>({
     createdBy: {
         type: Schema.Types.ObjectId,
@@ -27,15 +32,15 @@ export const challengeSchema = new Schema<ChallengeEntity>({
     },
     description: {
         type: String,
-        required: true,
+        required: requiredWhenPublished,
     },
     image: {
         type: String,
-        required: true,
+        required: requiredWhenPublished,
     },
     bannerImage: {
         type: String,
-        required: true,
+        required: requiredWhenPublished,
     },
     accessType: {
         type: String,
@@ -49,11 +54,11 @@ export const challengeSchema = new Schema<ChallengeEntity>({
     }],
     durationDays: {
         type: Number,
-        required: true,
+        required: requiredWhenPublished,
     },
     period: {
-        startDate: { type: Date, required: true },
-        endDate: { type: Date, required: true },
+        startDate: { type: Date, required: requiredWhenPublished },
+        endDate: { type: Date, required: requiredWhenPublished },
     },
     isPublished: {
         type: Boolean,
@@ -71,6 +76,11 @@ export const challengeSchema = new Schema<ChallengeEntity>({
         type: Number,
         required: true,
         default: 0,
+    },
+    // Set when archived: hidden from the app and from the default lists. Always unpublished.
+    archivedAt: {
+        type: Date,
+        required: false,
     },
 }, { timestamps: true });
 
