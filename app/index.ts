@@ -14,6 +14,8 @@ import { startKafkaPipelines } from "@/infrastructure/kafka";
 import { startCronJobs } from "@/infrastructure/cron";
 
 import { subscriptionController } from "./controllers";
+import { adminSubscriptionService } from "./services";
+import { startFreeAccessJob } from "./jobs/freeAccessJob";
 
 const app = express();
 const port = process.env.PORT || 3000;
@@ -51,6 +53,7 @@ app.listen(port, async () => {
 
     // Start all system background cron jobs
     startCronJobs();
+    startFreeAccessJob(adminSubscriptionService);
 
     // Start all Kafka notification pipelines
     await startKafkaPipelines();

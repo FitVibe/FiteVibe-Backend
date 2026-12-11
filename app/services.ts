@@ -28,6 +28,8 @@ import AdminUserService from "./services/AdminUserService";
 import ContentChallengeService from "./services/ContentChallengeService";
 import LibraryService from "./services/LibraryService";
 import DailyPlanService from "./services/DailyPlanService";
+import PaymentEventService from "./services/PaymentEventService";
+import AdminSubscriptionService from "./services/AdminSubscriptionService";
 
 const mongoDBInstance = new MongoDBDatabase();
 
@@ -46,9 +48,11 @@ export const paymentGateway = PaymentGatewayFactory.getGateway();
 export const userService = new UserService(mongoDBInstance, User, Client, UserSettings);
 export const settingsService = new SettingsService(UserSettings, User);
 export const waterService = new WaterService(mongoDBInstance, UserSettings, DrinkWaterTask, DailyTasks);
-export const subscriptionService = new SubscriptionService(subscriptionRepository, userRepository, paymentGateway);
+export const paymentEventService = new PaymentEventService(paymentGateway);
+export const subscriptionService = new SubscriptionService(subscriptionRepository, userRepository, paymentGateway, paymentEventService);
 export const auditService = new AuditService();
-export const adminUserService = new AdminUserService(auditService);
+export const adminSubscriptionService = new AdminSubscriptionService(paymentGateway, auditService);
+export const adminUserService = new AdminUserService(auditService, adminSubscriptionService);
 export const contentChallengeService = new ContentChallengeService(auditService);
 export const libraryService = new LibraryService(auditService);
 export const dailyPlanService = new DailyPlanService(auditService);

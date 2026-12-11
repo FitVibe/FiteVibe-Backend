@@ -12,6 +12,7 @@ import Challenge from './challengeModel';
 import UserChallenge from './userChallengeModel';
 import { Post, Comment, Reaction } from './challengeCommunityModel';
 import Subscription from './subscriptionModel';
+import PaymentEvent from './paymentEventModel';
 
 export {
     User,
@@ -30,4 +31,5 @@ export {
     Comment,
     Reaction,
     Subscription,
+    PaymentEvent,
 };

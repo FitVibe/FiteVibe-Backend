@@ -9,7 +9,8 @@ import SubscriptionController from "./controllers/SubscriptionController";
 import AdminController from "./controllers/AdminController";
 import UploadController from "./controllers/UploadController";
 import ContentController from "./controllers/ContentController";
-import { userService, homeService, waterService, challengeService, challengeCommunityService, notificationService, settingsService, subscriptionService, adminUserService, auditService, contentChallengeService, libraryService, dailyPlanService } from "./services";
+import AdminSubscriptionController from "./controllers/AdminSubscriptionController";
+import { userService, homeService, waterService, challengeService, challengeCommunityService, notificationService, settingsService, subscriptionService, adminUserService, auditService, contentChallengeService, libraryService, dailyPlanService, adminSubscriptionService, paymentEventService } from "./services";
 import { userValidator } from "./validators";
 import { credentialsValidator } from "./validators";
 
@@ -24,3 +25,4 @@ export const subscriptionController = new SubscriptionController(subscriptionSer
 export const adminController = new AdminController(adminUserService, auditService);
 export const uploadController = new UploadController(auditService);
 export const contentController = new ContentController(contentChallengeService, libraryService, dailyPlanService);
+export const adminSubscriptionController = new AdminSubscriptionController(adminSubscriptionService, paymentEventService, adminUserService);

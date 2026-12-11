@@ -1,4 +1,4 @@
-import { SubscriptionTier } from "@/domain/entities/SubscriptionEntity";
+import { SubscriptionStatus, SubscriptionTier } from "@/domain/entities/SubscriptionEntity";
 
 export interface PlanFeature {
     title: string;
@@ -130,3 +130,9 @@ export function canAccessChallenges(tier?: SubscriptionTier): boolean {
 export function canTrackCalories(tier?: SubscriptionTier): boolean {
     return tier === 'professional' || tier === 'ultimate';
 }
+
+/** Subscription records with this gateway are free access an admin gave: no payment provider is involved. */
+export const FREE_ACCESS_GATEWAY = 'complimentary';
+
+/** Statuses of a subscription that is still running: paid up, on trial, or owed a payment. */
+export const LIVE_STATUSES: SubscriptionStatus[] = ['active', 'trialing', 'past_due', 'unpaid'];

@@ -13,6 +13,8 @@ import DailyMeals from '@/infrastructure/database/models/dailyMealsModel';
 import Notification from '@/infrastructure/database/models/notificationModel';
 import { Post, Comment, Reaction } from '@/infrastructure/database/models/challengeCommunityModel';
 import AuditService from './AuditService';
+import AdminSubscriptionService, { STATE_MATCH } from './AdminSubscriptionService';
+import { FREE_ACCESS_GATEWAY, LIVE_STATUSES } from '@/domain/constants/PlanConstants';
 import { HttpError } from '../utils/httpError';
 import { ListQuery, ListResult, listResult, searchFilter } from '../utils/listQuery';
 
@@ -22,7 +24,6 @@ type CoachApproval = 'pending' | 'approved' | 'rejected';
 
 const ACCOUNT_TYPES: AccountType[] = ['client', 'coach', 'admin'];
 const TIERS = ['standard', 'professional', 'ultimate'];
-const PAID_STATUSES = ['active', 'trialing', 'past_due', 'unpaid', 'incomplete'];
 
 /** Fields an admin sees. The password hash and device token never leave the server. */
 const VIEW_FIELDS =
@@ -93,21 +94,22 @@ const approvedCoach = { account_type: 'coach', coachApproval: { $nin: ['pending'
 const notSuspended = { accountStatus: { $ne: 'suspended' } };
 
 export default class AdminUserService {
-    constructor(private readonly audit: AuditService) {}
+    constructor(private readonly audit: AuditService, private readonly subscriptions: AdminSubscriptionService) {}
 
     /* ── Reading ─────────────────────────────────────────────────────── */
 
     async summary() {
         const weekAgo = Types.ObjectId.createFromTime(Math.floor((Date.now() - 7 * 24 * 60 * 60 * 1000) / 1000));
-        const [members, coaches, admins, pendingCoaches, suspended, newThisWeek] = await Promise.all([
+        const [members, coaches, admins, pendingCoaches, suspended, newThisWeek, paymentProblems] = await Promise.all([
             User.countDocuments({ account_type: 'client' }),
             User.countDocuments(approvedCoach),
             User.countDocuments({ account_type: 'admin' }),
             User.countDocuments({ account_type: 'coach', coachApproval: 'pending' }),
             User.countDocuments({ accountStatus: 'suspended' }),
             User.countDocuments({ _id: { $gte: weekAgo } }),
+            Subscription.countDocuments(STATE_MATCH.problems),
         ]);
-        return { members, coaches, admins, pendingCoaches, suspended, newThisWeek };
+        return { members, coaches, admins, pendingCoaches, suspended, newThisWeek, paymentProblems };
     }
 
     async listUsers(q: ListQuery, filters: UserFilters): Promise<ListResult<AdminUserView>> {
@@ -137,7 +139,7 @@ export default class AdminUserService {
         const isCoach = user.account_type === 'coach';
 
         const [subscription, joined, login, coach, members, membersTotal, createdChallenges, history] = await Promise.all([
-            Subscription.findOne({ userId: id }).select('tier status currentPeriodEnd cancelAtPeriodEnd gateway').lean(),
+            Subscription.findOne({ userId: id }).lean(),
             UserChallenge.find({ userId: id }).sort({ joinedAt: -1 }).limit(20).populate('challengeId', 'title durationDays').lean(),
             DailyLogin.findOne({ userId: id }).select('streakCount lastLoginDate').lean(),
             user.assignedCoachId ? User.findById(user.assignedCoachId).select('username first_name last_name').lean() : null,
@@ -153,15 +155,7 @@ export default class AdminUserService {
             client: c
                 ? { weight: c.weight, height: c.height, goal: c.personal_goals?.goal ?? null, weightGoal: c.personal_goals?.weight_goal ?? null }
                 : null,
-            subscription: subscription
-                ? {
-                      tier: (subscription as any).tier,
-                      status: (subscription as any).status,
-                      currentPeriodEnd: (subscription as any).currentPeriodEnd ?? null,
-                      cancelAtPeriodEnd: Boolean((subscription as any).cancelAtPeriodEnd),
-                      gateway: (subscription as any).gateway,
-                  }
-                : null,
+            subscription: subscription ? this.subscriptions.describe(subscription) : null,
             challenges: (joined as any[]).map((uc) => ({
                 _id: String(uc._id),
                 challengeId: uc.challengeId?._id ? String(uc.challengeId._id) : null,
@@ -354,11 +348,13 @@ export default class AdminUserService {
         if (String(user._id) === String(actor._id)) throw new HttpError(409, 'cannot_change_self', "You can't delete your own account.");
         if (user.account_type === 'admin') await this.ensureAnotherAdmin(id);
 
-        const subscription: any = await Subscription.findOne({ userId: id }).select('tier status').lean();
-        const paidByRecord = subscription && subscription.tier !== 'standard' && PAID_STATUSES.includes(subscription.status);
-        const paidByUser = user.subscriptionTier && user.subscriptionTier !== 'standard' && PAID_STATUSES.includes(user.subscriptionStatus ?? 'active');
+        // A running paid subscription would keep billing after the account is gone. Free access and an
+        // unfinished checkout charge nothing, so they don't block. Without a record, the user's own tier decides.
+        const subscription: any = await Subscription.findOne({ userId: id }).select('tier status gateway').lean();
+        const paidByRecord = subscription && subscription.gateway !== FREE_ACCESS_GATEWAY && LIVE_STATUSES.includes(subscription.status);
+        const paidByUser = !subscription && user.subscriptionTier && user.subscriptionTier !== 'standard' && LIVE_STATUSES.includes(user.subscriptionStatus ?? 'active');
         if (paidByRecord || paidByUser) {
-            throw new HttpError(409, 'has_paid_subscription', 'This member has a paid subscription. Suspend the account instead; subscriptions can be cancelled from the admin dashboard in a later phase.');
+            throw new HttpError(409, 'has_paid_subscription', 'This member has a paid subscription. Cancel it first, or suspend the account instead.');
         }
         if (user.account_type === 'coach') {
             const authored = await Challenge.countDocuments({ createdBy: id });

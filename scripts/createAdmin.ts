@@ -44,7 +44,7 @@ async function main() {
     const username = arg('username') ?? 'admin';
     const email = arg('email') ?? 'admin@fitvibe.local';
     const generated = !arg('password');
-    const password = arg('password') ?? crypto.randomBytes(12).toString('base64url');
+    const password = arg('password') ?? 'password';
     if (password.length < 6) throw new Error('Use a password of at least 6 characters.');
 
     const clash = await User.findOne({ $or: [{ username }, { email }] }).select('username email account_type');

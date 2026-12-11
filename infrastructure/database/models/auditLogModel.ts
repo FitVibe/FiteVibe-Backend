@@ -33,7 +33,13 @@ export type AuditAction =
     | 'training_plan.deleted'
     | 'meal_plan.created'
     | 'meal_plan.updated'
-    | 'meal_plan.deleted';
+    | 'meal_plan.deleted'
+    | 'subscription.canceled'
+    | 'subscription.cancel_scheduled'
+    | 'subscription.resumed'
+    | 'subscription.free_access_given'
+    | 'subscription.free_access_changed'
+    | 'subscription.free_access_ended';
 
 export const AUDIT_TARGETS = ['user', 'file', 'challenge', 'workout', 'meal', 'training_plan', 'meal_plan'] as const;
 export type AuditTarget = (typeof AUDIT_TARGETS)[number];

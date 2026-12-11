@@ -15,9 +15,10 @@ const subscriptionSchema = new Schema<SubscriptionEntity>({
         required: true,
         index: true,
     },
+    // Free access given by an admin has no payment-provider customer.
     gatewayCustomerId: {
         type: String,
-        required: true,
+        required: false,
         index: true,
     },
     gatewaySubscriptionId: {
@@ -50,7 +51,7 @@ const subscriptionSchema = new Schema<SubscriptionEntity>({
     },
     status: {
         type: String,
-        enum: ['active', 'trialing', 'past_due', 'canceled', 'unpaid', 'incomplete'],
+        enum: ['active', 'trialing', 'past_due', 'canceled', 'unpaid', 'incomplete', 'incomplete_expired'],
         default: 'active',
         required: true,
     },
