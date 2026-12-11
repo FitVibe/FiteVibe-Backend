@@ -1,4 +1,5 @@
 import { kafka, TOPICS } from './kafkaClient';
+import { jobFailed, jobRan } from '@/infrastructure/jobs/jobStatusRecorder';
 import UserSettings from '@/infrastructure/database/models/userSettingsModel';
 import User from '@/infrastructure/database/models/userModel';
 import { sendPushNotification } from '@/infrastructure/firebase/firebaseAdmin';
@@ -15,6 +16,7 @@ export async function startWaterReminderConsumer(): Promise<void> {
             const now = new Date();
             console.log(`[Kafka Consumer] Processing tick at ${now.toISOString()}`);
 
+            const stats = { checked: 0, sent: 0, failed: 0, skipped: 0 };
             try {
                 // Find all user settings where water reminder is due
                 const dueSettings = await UserSettings.find({
@@ -23,6 +25,7 @@ export async function startWaterReminderConsumer(): Promise<void> {
                 });
 
                 console.log(`[Kafka Consumer] Found ${dueSettings.length} users due for a water reminder.`);
+                stats.checked = dueSettings.length;
 
                 for (const setting of dueSettings) {
                     // Always advance next_reminder_at first, regardless of token availability
@@ -35,6 +38,7 @@ export async function startWaterReminderConsumer(): Promise<void> {
                     const user = await User.findById(setting.userId).select('fcm_device_token first_name');
                     if (!user || !user.fcm_device_token) {
                         console.warn(`[Kafka Consumer] No FCM token for user ${setting.userId} — skipping push, next reminder at ${nextReminder.toISOString()}`);
+                        stats.skipped++;
                         continue;
                     }
 
@@ -46,14 +50,18 @@ export async function startWaterReminderConsumer(): Promise<void> {
                         { type: 'water_reminder' }
                     );
 
+                    if (sent) stats.sent++;
+                    else stats.failed++;
                     if (sent) {
                         console.log(`[Kafka Consumer] ✅ Notified user ${setting.userId}, next reminder at ${nextReminder.toISOString()}`);
                     } else {
                         console.warn(`[Kafka Consumer] ⚠️ FCM failed for user ${setting.userId}, next reminder still advanced to ${nextReminder.toISOString()}`);
                     }
                 }
+                await jobRan('water_reminders', stats);
             } catch (err) {
                 console.error('[Kafka Consumer] Error processing water reminders:', err);
+                await jobFailed('water_reminders', err);
             }
         },
     });

@@ -12,6 +12,7 @@ import User from '../infrastructure/database/models/userModel';
 import UserSettings from '../infrastructure/database/models/userSettingsModel';
 import Challenge from '../infrastructure/database/models/challengeModel';
 import { flushCache } from '../infrastructure/memcached/memcachedClient';
+import { DEMO_EMAIL_DOMAIN, clearOrphanedChallengeActivity, removeDemoData, seedDemoData } from './seedDemoData';
 
 
 const MONGO_URI = process.env.MONGO_URI || 'mongodb://localhost:27018/fitvibe';
@@ -71,12 +72,17 @@ async function seed() {
     }
 
     // 3. Clear existing collections
+    console.log('Removing demo accounts from the last run and everything tied to them...');
+    console.log(`Removed ${await removeDemoData()} demo accounts.`);
+
     console.log('Clearing existing workouts, daily training planners, meals, and daily meals plans...');
     await Workout.deleteMany({});
     await DailyTrainingPlanner.deleteMany({});
     await Meal.deleteMany({});
     await DailyMeals.deleteMany({});
     await Challenge.deleteMany({});
+    // The challenges are gone: their enrollments, posts, comments, reactions and reports go with them.
+    console.log('Removed activity of the deleted challenges:', await clearOrphanedChallengeActivity());
     await flushCache();
 
 
@@ -422,8 +428,10 @@ async function seed() {
     }
 
     // 8. Seed Mock Challenges (Free Hydration & Premium Muscle Burn)
+    // Open since 80 days ago, so the demo members' progress has room to have happened.
     console.log('Seeding mock Community Challenges...');
-    await Challenge.create([
+    const openedAt = new Date(Date.now() - 80 * 24 * 60 * 60 * 1000);
+    const [hydration, muscleBurn] = await Challenge.create([
         {
             createdBy: user._id,
             title: 'تحدي الترطيب 7 أيام',
@@ -434,7 +442,7 @@ async function seed() {
             categories: ['hydration'],
             durationDays: 7,
             period: {
-                startDate: new Date(),
+                startDate: openedAt,
                 endDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
             },
             isPublished: true,
@@ -452,7 +460,7 @@ async function seed() {
             categories: ['workout'],
             durationDays: 30,
             period: {
-                startDate: new Date(),
+                startDate: openedAt,
                 endDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
             },
             isPublished: true,
@@ -462,6 +470,19 @@ async function seed() {
         },
     ]);
     console.log('Seeded mock Challenges successfully.');
+
+    // 9. Demo members, coaches and an admin, with data in every other collection
+    console.log('Seeding demo accounts and their activity...');
+    const demo = await seedDemoData({
+        workouts,
+        meals,
+        todayPlanner,
+        todayMeals: todayDailyMeals,
+        challenges: { hydration, muscleBurn },
+        media: uploadedUrls,
+    });
+    console.table(demo);
+    console.log(`Demo accounts use @${DEMO_EMAIL_DOMAIN} emails. Members and coaches sign in with the password in SEED_PASSWORD (default: password123).`);
 
     console.log('\n--- Mock Data Seeding Completed Successfully! ---');
     await mongoose.connection.close();

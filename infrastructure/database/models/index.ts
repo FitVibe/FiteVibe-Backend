@@ -13,6 +13,9 @@ import UserChallenge from './userChallengeModel';
 import { Post, Comment, Reaction } from './challengeCommunityModel';
 import Subscription from './subscriptionModel';
 import PaymentEvent from './paymentEventModel';
+import Report from './reportModel';
+import Broadcast from './broadcastModel';
+import { JobStatus, JobRun } from './jobStatusModel';
 
 export {
     User,
@@ -32,4 +35,8 @@ export {
     Reaction,
     Subscription,
     PaymentEvent,
+    Report,
+    Broadcast,
+    JobStatus,
+    JobRun,
 };

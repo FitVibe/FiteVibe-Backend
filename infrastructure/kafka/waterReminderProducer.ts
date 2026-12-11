@@ -1,4 +1,5 @@
 import cron from 'node-cron';
+import { jobFailed, jobRan, jobTicked } from '@/infrastructure/jobs/jobStatusRecorder';
 import { kafka, TOPICS } from './kafkaClient';
 
 const producer = kafka.producer();
@@ -28,8 +29,10 @@ export async function startWaterReminderProducer(): Promise<void> {
                 ],
             });
             console.log(`[Kafka Producer] Water reminder tick sent at ${new Date().toISOString()}`);
+            await jobTicked('water_reminders');
         } catch (err) {
             console.error('[Kafka Producer] Failed to send tick:', err);
+            await jobFailed('water_reminders', err, 'tick');
         }
     });
 }

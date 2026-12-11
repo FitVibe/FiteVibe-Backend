@@ -1,6 +1,17 @@
 import { Request, Response } from 'express';
 import ChallengeService from '../services/ChallengeService';
 import ChallengeCommunityService from '../services/ChallengeCommunityService';
+import { HttpError, sendError } from '../utils/httpError';
+
+/** Community errors with a known cause (gone, hidden, invalid) answer with their own status and code. */
+function communityError(res: Response, error: unknown, fallbackStatus: number, fallbackMessage: string, context: string) {
+    if (error instanceof HttpError) {
+        sendError(res, error, context);
+        return;
+    }
+    console.error(`[${context}]`, error);
+    res.status(fallbackStatus).json({ message: fallbackStatus === 500 ? 'Internal server error' : (error as any)?.message || fallbackMessage });
+}
 
 export default class ChallengeController {
     private challengeService: ChallengeService;
@@ -77,8 +88,7 @@ export default class ChallengeController {
             const post = await this.communityService.createPost(user._id.toString(), id, content, image);
             res.status(201).json({ status: 'success', data: post });
         } catch (error: any) {
-            console.error('Error creating post:', error);
-            res.status(400).json({ message: error.message || 'Error creating post' });
+            communityError(res, error, 400, 'Error creating post', 'ChallengeController.createCommunityPost');
         }
     };
 
@@ -92,8 +102,7 @@ export default class ChallengeController {
             const posts = await this.communityService.getChallengePosts(id, user._id.toString(), skip, limit);
             res.status(200).json({ status: 'success', data: posts });
         } catch (error: any) {
-            console.error('Error fetching community posts:', error);
-            res.status(500).json({ message: 'Internal server error' });
+            communityError(res, error, 500, '', 'ChallengeController.getCommunityPosts');
         }
     };
 
@@ -111,8 +120,7 @@ export default class ChallengeController {
             const comment = await this.communityService.addComment(user._id.toString(), postId, content);
             res.status(201).json({ status: 'success', data: comment });
         } catch (error: any) {
-            console.error('Error adding comment:', error);
-            res.status(400).json({ message: error.message || 'Error adding comment' });
+            communityError(res, error, 400, 'Error adding comment', 'ChallengeController.addPostComment');
         }
     };
 
@@ -122,8 +130,7 @@ export default class ChallengeController {
             const comments = await this.communityService.getPostComments(postId);
             res.status(200).json({ status: 'success', data: comments });
         } catch (error: any) {
-            console.error('Error fetching post comments:', error);
-            res.status(500).json({ message: 'Internal server error' });
+            communityError(res, error, 500, '', 'ChallengeController.getPostComments');
         }
     };
 
@@ -136,8 +143,29 @@ export default class ChallengeController {
             const result = await this.communityService.toggleReaction(user._id.toString(), postId, reactionType || 'like');
             res.status(200).json({ status: 'success', data: result });
         } catch (error: any) {
-            console.error('Error toggling reaction:', error);
-            res.status(400).json({ message: error.message || 'Error toggling reaction' });
+            communityError(res, error, 400, 'Error toggling reaction', 'ChallengeController.togglePostReaction');
+        }
+    };
+
+    /** A member flags a post for the admins: { reason: spam | harassment | hate | inappropriate | other, note? }. */
+    public reportPost = async (req: Request, res: Response): Promise<void> => {
+        try {
+            const user = req.user as any;
+            const data = await this.communityService.report(user._id.toString(), 'post', req.params.postId, req.body ?? {});
+            res.status(data.alreadyReported ? 200 : 201).json({ status: 'success', data });
+        } catch (error) {
+            sendError(res, error, 'ChallengeController.reportPost');
+        }
+    };
+
+    /** A member flags a comment for the admins; same body as reportPost. */
+    public reportComment = async (req: Request, res: Response): Promise<void> => {
+        try {
+            const user = req.user as any;
+            const data = await this.communityService.report(user._id.toString(), 'comment', req.params.commentId, req.body ?? {});
+            res.status(data.alreadyReported ? 200 : 201).json({ status: 'success', data });
+        } catch (error) {
+            sendError(res, error, 'ChallengeController.reportComment');
         }
     };
 }

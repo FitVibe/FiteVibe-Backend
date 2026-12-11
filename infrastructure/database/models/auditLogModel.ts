@@ -39,9 +39,17 @@ export type AuditAction =
     | 'subscription.resumed'
     | 'subscription.free_access_given'
     | 'subscription.free_access_changed'
-    | 'subscription.free_access_ended';
+    | 'subscription.free_access_ended'
+    | 'community.post_hidden'
+    | 'community.post_restored'
+    | 'community.post_deleted'
+    | 'community.comment_hidden'
+    | 'community.comment_restored'
+    | 'community.comment_deleted'
+    | 'community.reports_dismissed'
+    | 'notification.broadcast_sent';
 
-export const AUDIT_TARGETS = ['user', 'file', 'challenge', 'workout', 'meal', 'training_plan', 'meal_plan'] as const;
+export const AUDIT_TARGETS = ['user', 'file', 'challenge', 'workout', 'meal', 'training_plan', 'meal_plan', 'post', 'comment', 'broadcast'] as const;
 export type AuditTarget = (typeof AUDIT_TARGETS)[number];
 
 export interface AuditLogEntity {
@@ -51,6 +59,8 @@ export interface AuditLogEntity {
     targetType: AuditTarget;
     targetId?: Types.ObjectId;
     targetLabel?: string;
+    /** The member an action concerns when the target is something of theirs (a post or comment), so it shows in their history. */
+    relatedUserId?: Types.ObjectId;
     changes?: Record<string, { from: unknown; to: unknown }>;
     createdAt?: Date;
 }
@@ -62,6 +72,7 @@ const auditLogSchema = new Schema<AuditLogEntity>(
         targetType: { type: String, required: true, enum: AUDIT_TARGETS },
         targetId: { type: Schema.Types.ObjectId, required: false },
         targetLabel: { type: String, required: false },
+        relatedUserId: { type: Schema.Types.ObjectId, required: false },
         changes: { type: Schema.Types.Mixed, required: false },
     },
     { timestamps: { createdAt: true, updatedAt: false } },
@@ -69,6 +80,7 @@ const auditLogSchema = new Schema<AuditLogEntity>(
 
 auditLogSchema.index({ targetId: 1, createdAt: -1 });
 auditLogSchema.index({ createdAt: -1 });
+auditLogSchema.index({ relatedUserId: 1, createdAt: -1 }, { sparse: true });
 
 const AuditLog = model<AuditLogEntity>('AuditLog', auditLogSchema);
 

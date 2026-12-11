@@ -16,5 +16,7 @@ router.post('/:id/posts', isAuthenticated, challengeController.createCommunityPo
 router.get('/posts/:postId/comments', isAuthenticated, challengeController.getPostComments);
 router.post('/posts/:postId/comments', isAuthenticated, challengeController.addPostComment);
 router.post('/posts/:postId/react', isAuthenticated, challengeController.togglePostReaction);
+router.post('/posts/:postId/report', isAuthenticated, challengeController.reportPost);
+router.post('/comments/:commentId/report', isAuthenticated, challengeController.reportComment);
 
 export default router;

@@ -8,6 +8,8 @@ export interface ChallengePostEntity extends Document {
     image?: string;
     reactionsCount: number;
     commentsCount: number;
+    hiddenAt?: Date | null;
+    hiddenBy?: Types.ObjectId;
     createdAt?: Date;
     updatedAt?: Date;
 }
@@ -17,6 +19,8 @@ export interface ChallengePostCommentEntity extends Document {
     postId: Types.ObjectId;
     userId: Types.ObjectId;
     content: string;
+    hiddenAt?: Date | null;
+    hiddenBy?: Types.ObjectId;
     createdAt?: Date;
     updatedAt?: Date;
 }

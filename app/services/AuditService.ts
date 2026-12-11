@@ -8,6 +8,7 @@ export interface AuditEntryView {
     targetType: AuditLogEntity['targetType'];
     targetId?: string;
     targetLabel?: string;
+    relatedUserId?: string;
     changes?: AuditLogEntity['changes'];
     createdAt?: Date;
     actor: { _id: string; name: string } | null;
@@ -24,7 +25,9 @@ export default class AuditService {
     }
 
     async list(q: Pick<ListQuery, 'skip' | 'limit'>, filter: { targetId?: string } = {}): Promise<ListResult<AuditEntryView>> {
-        const query = filter.targetId ? { targetId: new Types.ObjectId(filter.targetId) } : {};
+        // A member's history also lists actions on their posts and comments.
+        const id = filter.targetId ? new Types.ObjectId(filter.targetId) : null;
+        const query = id ? { $or: [{ targetId: id }, { relatedUserId: id }] } : {};
         const [rows, total] = await Promise.all([
             AuditLog.find(query)
                 .sort({ createdAt: -1 })
@@ -42,6 +45,7 @@ export default class AuditService {
                 targetType: row.targetType,
                 targetId: row.targetId ? String(row.targetId) : undefined,
                 targetLabel: row.targetLabel,
+                relatedUserId: row.relatedUserId ? String(row.relatedUserId) : undefined,
                 changes: row.changes,
                 createdAt: row.createdAt,
                 actor: actor

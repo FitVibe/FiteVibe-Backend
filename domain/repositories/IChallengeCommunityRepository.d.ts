@@ -11,6 +11,7 @@ export interface IChallengeCommunityRepository {
     
     toggleReaction(postId: string | Types.ObjectId, userId: string | Types.ObjectId, reactionType: string): Promise<{ reacted: boolean; reactionType?: string }>;
     getUserReaction(postId: string | Types.ObjectId, userId: string | Types.ObjectId): Promise<string | null>;
+    getUserReactions(postIds: Array<string | Types.ObjectId>, userId: string | Types.ObjectId): Promise<Map<string, string>>;
     
     incrementReactionsCount(postId: string | Types.ObjectId, delta: number): Promise<void>;
     incrementCommentsCount(postId: string | Types.ObjectId, delta: number): Promise<void>;

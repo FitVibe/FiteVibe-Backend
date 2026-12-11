@@ -1,4 +1,5 @@
 import cron from 'node-cron';
+import { jobFailed, jobTicked } from '@/infrastructure/jobs/jobStatusRecorder';
 import { kafka, TOPICS } from './kafkaClient';
 
 const producer = kafka.producer();
@@ -31,8 +32,10 @@ export async function startMealReminderProducer(): Promise<void> {
                 ],
             });
             console.log(`[Kafka Producer] Meal reminder tick (${mealType}) sent at ${new Date().toISOString()}`);
+            await jobTicked('meal_reminders');
         } catch (err) {
             console.error(`[Kafka Producer] Failed to send ${mealType} reminder tick:`, err);
+            await jobFailed('meal_reminders', err, mealType);
         }
     };
 

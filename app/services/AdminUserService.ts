@@ -12,8 +12,12 @@ import DailyTrainingPlanner from '@/infrastructure/database/models/dailyTraining
 import DailyMeals from '@/infrastructure/database/models/dailyMealsModel';
 import Notification from '@/infrastructure/database/models/notificationModel';
 import { Post, Comment, Reaction } from '@/infrastructure/database/models/challengeCommunityModel';
+import Report from '@/infrastructure/database/models/reportModel';
+import { invalidateChallengeFeed } from './ChallengeCommunityService';
 import AuditService from './AuditService';
 import AdminSubscriptionService, { STATE_MATCH } from './AdminSubscriptionService';
+import type AdminCommunityService from './AdminCommunityService';
+import type ReminderHealthService from './ReminderHealthService';
 import { FREE_ACCESS_GATEWAY, LIVE_STATUSES } from '@/domain/constants/PlanConstants';
 import { HttpError } from '../utils/httpError';
 import { ListQuery, ListResult, listResult, searchFilter } from '../utils/listQuery';
@@ -90,17 +94,22 @@ function toView(u: any): AdminUserView {
 const label = (u: { first_name?: string; last_name?: string; username?: string }) =>
     `${u.first_name ?? ''} ${u.last_name ?? ''}`.trim() || u.username || 'Unknown';
 
-const approvedCoach = { account_type: 'coach', coachApproval: { $nin: ['pending', 'rejected'] } };
-const notSuspended = { accountStatus: { $ne: 'suspended' } };
+export const approvedCoach = { account_type: 'coach', coachApproval: { $nin: ['pending', 'rejected'] } };
+export const notSuspended = { accountStatus: { $ne: 'suspended' } };
 
 export default class AdminUserService {
-    constructor(private readonly audit: AuditService, private readonly subscriptions: AdminSubscriptionService) {}
+    constructor(
+        private readonly audit: AuditService,
+        private readonly subscriptions: AdminSubscriptionService,
+        private readonly community: AdminCommunityService,
+        private readonly reminders: ReminderHealthService,
+    ) {}
 
     /* ── Reading ─────────────────────────────────────────────────────── */
 
     async summary() {
         const weekAgo = Types.ObjectId.createFromTime(Math.floor((Date.now() - 7 * 24 * 60 * 60 * 1000) / 1000));
-        const [members, coaches, admins, pendingCoaches, suspended, newThisWeek, paymentProblems] = await Promise.all([
+        const [members, coaches, admins, pendingCoaches, suspended, newThisWeek, paymentProblems, openReports, reminderProblems] = await Promise.all([
             User.countDocuments({ account_type: 'client' }),
             User.countDocuments(approvedCoach),
             User.countDocuments({ account_type: 'admin' }),
@@ -108,8 +117,10 @@ export default class AdminUserService {
             User.countDocuments({ accountStatus: 'suspended' }),
             User.countDocuments({ _id: { $gte: weekAgo } }),
             Subscription.countDocuments(STATE_MATCH.problems),
+            this.community.openReportCount(),
+            this.reminders.problemCount(),
         ]);
-        return { members, coaches, admins, pendingCoaches, suspended, newThisWeek, paymentProblems };
+        return { members, coaches, admins, pendingCoaches, suspended, newThisWeek, paymentProblems, openReports, reminderProblems };
     }
 
     async listUsers(q: ListQuery, filters: UserFilters): Promise<ListResult<AdminUserView>> {
@@ -374,13 +385,25 @@ export default class AdminUserService {
         }
 
         // Community: the user's posts (with everything on them), then their comments and reactions elsewhere.
-        const posts: any[] = await Post.find({ userId }).select('_id').lean();
+        const posts: any[] = await Post.find({ userId }).select('_id challengeId').lean();
         const postIds = posts.map((p) => p._id);
         if (postIds.length) {
             await Promise.all([Comment.deleteMany({ postId: { $in: postIds } }), Reaction.deleteMany({ postId: { $in: postIds } })]);
         }
-        await this.decrementPerPost(Comment, userId, 'commentsCount');
-        await this.decrementPerPost(Reaction, userId, 'reactionsCount');
+        // Hidden comments were already taken off their post's count when they were hidden.
+        const commented = await this.decrementPerPost(Comment, { userId, hiddenAt: null }, 'commentsCount');
+        const reacted = await this.decrementPerPost(Reaction, { userId }, 'reactionsCount');
+
+        // Reports: the member's own reports go with them; open reports about their words are settled as deleted.
+        const now = new Date();
+        await Promise.all([
+            Report.deleteMany({ reporterId: userId }),
+            Report.updateMany(
+                { status: 'open', $or: [{ authorId: userId }, { postId: { $in: postIds } }] },
+                { $set: { status: 'actioned', action: 'deleted', resolvedBy: actor._id, resolvedAt: now } },
+            ),
+        ]);
+        const touchedChallenges = await Post.distinct('challengeId', { _id: { $in: [...commented, ...reacted] } });
 
         await Promise.all([
             Post.deleteMany({ userId }),
@@ -398,6 +421,8 @@ export default class AdminUserService {
             User.updateMany({ assignedCoachId: userId }, { $unset: { assignedCoachId: 1 } }),
         ]);
         await User.deleteOne({ _id: userId });
+        const feeds = new Set([...posts.map((p) => String(p.challengeId)), ...touchedChallenges.map(String)]);
+        await Promise.all([...feeds].map((id) => invalidateChallengeFeed(id)));
 
         await this.audit.record({
             actorId: actor._id,
@@ -418,13 +443,19 @@ export default class AdminUserService {
     }
 
     /** Lowers a post counter by the number of items this user left on posts that stay. */
-    private async decrementPerPost(model: typeof Comment | typeof Reaction, userId: Types.ObjectId, counter: 'commentsCount' | 'reactionsCount') {
+    /** Takes the user's comments or reactions off each post's count; answers the posts it changed. */
+    private async decrementPerPost(
+        model: typeof Comment | typeof Reaction,
+        match: Record<string, unknown>,
+        counter: 'commentsCount' | 'reactionsCount',
+    ): Promise<Types.ObjectId[]> {
         const grouped: Array<{ _id: Types.ObjectId; n: number }> = await (model as any).aggregate([
-            { $match: { userId } },
+            { $match: match },
             { $group: { _id: '$postId', n: { $sum: 1 } } },
         ]);
         if (grouped.length) {
             await Post.bulkWrite(grouped.map((g) => ({ updateOne: { filter: { _id: g._id }, update: { $inc: { [counter]: -g.n } } } })));
         }
+        return grouped.map((g) => g._id);
     }
 }

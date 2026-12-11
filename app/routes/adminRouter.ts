@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { adminController, adminSubscriptionController } from "../controllers";
+import { adminCommunityController, adminController, adminNotificationController, adminSubscriptionController } from "../controllers";
 import { isAuthenticated, requireRole } from "../middlewares/authMiddleware";
 
 const router = Router();
@@ -23,5 +23,27 @@ router.get("/payment-events", adminSubscriptionController.paymentEvents);
 router.post("/users/:id/subscription/cancel", adminSubscriptionController.cancel);
 router.post("/users/:id/subscription/resume", adminSubscriptionController.resume);
 router.put("/users/:id/subscription/free-access", adminSubscriptionController.freeAccess);
+
+// Community moderation
+router.get("/community/posts", adminCommunityController.posts);
+router.get("/community/comments", adminCommunityController.comments);
+router.get("/community/reports", adminCommunityController.reports);
+router.get("/community/challenges", adminCommunityController.challenges);
+router.get("/community/posts/:id", adminCommunityController.getPost);
+router.post("/community/posts/:id/hide", adminCommunityController.hidePost);
+router.post("/community/posts/:id/restore", adminCommunityController.restorePost);
+router.post("/community/posts/:id/dismiss-reports", adminCommunityController.dismissPostReports);
+router.delete("/community/posts/:id", adminCommunityController.deletePost);
+router.post("/community/comments/:id/hide", adminCommunityController.hideComment);
+router.post("/community/comments/:id/restore", adminCommunityController.restoreComment);
+router.post("/community/comments/:id/dismiss-reports", adminCommunityController.dismissCommentReports);
+router.delete("/community/comments/:id", adminCommunityController.deleteComment);
+
+// Messages to members, and reminder health
+router.post("/notifications/audience", adminNotificationController.audience);
+router.post("/notifications/broadcasts", adminNotificationController.broadcast);
+router.get("/notifications/broadcasts", adminNotificationController.history);
+router.get("/notifications/broadcasts/:id", adminNotificationController.getBroadcast);
+router.get("/notifications/reminders", adminNotificationController.reminderHealth);
 
 export default router;

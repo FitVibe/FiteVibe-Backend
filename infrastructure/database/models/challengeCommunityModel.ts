@@ -31,6 +31,17 @@ export const challengePostSchema = new Schema<ChallengePostEntity>({
         required: true,
         default: 0,
     },
+    // Set when an admin hides it: members stop seeing it, and an admin can restore it.
+    hiddenAt: {
+        type: Date,
+        required: false,
+        default: null,
+    },
+    hiddenBy: {
+        type: Schema.Types.ObjectId,
+        ref: 'User',
+        required: false,
+    },
 }, { timestamps: true });
 
 export const challengePostCommentSchema = new Schema<ChallengePostCommentEntity>({
@@ -48,6 +59,17 @@ export const challengePostCommentSchema = new Schema<ChallengePostCommentEntity>
     content: {
         type: String,
         required: true,
+    },
+    // Set when an admin hides it: members stop seeing it, and an admin can restore it.
+    hiddenAt: {
+        type: Date,
+        required: false,
+        default: null,
+    },
+    hiddenBy: {
+        type: Schema.Types.ObjectId,
+        ref: 'User',
+        required: false,
     },
 }, { timestamps: true });
 
@@ -71,6 +93,9 @@ export const challengePostReactionSchema = new Schema<ChallengePostReactionEntit
 }, { timestamps: true });
 
 challengePostReactionSchema.index({ postId: 1, userId: 1 }, { unique: true });
+// Admin moderation lists everything newest first.
+challengePostSchema.index({ createdAt: -1 });
+challengePostCommentSchema.index({ createdAt: -1 });
 
 export const Post = model<ChallengePostEntity>('Post', challengePostSchema, 'posts');
 export const Comment = model<ChallengePostCommentEntity>('Comment', challengePostCommentSchema, 'comments');

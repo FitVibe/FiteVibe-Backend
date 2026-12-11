@@ -1,4 +1,5 @@
 import { kafka, TOPICS } from './kafkaClient';
+import { jobFailed, jobRan } from '@/infrastructure/jobs/jobStatusRecorder';
 import User from '@/infrastructure/database/models/userModel';
 import DailyMeals from '@/infrastructure/database/models/dailyMealsModel';
 import { sendPushNotification } from '@/infrastructure/firebase/firebaseAdmin';
@@ -23,6 +24,7 @@ export async function startMealReminderConsumer(): Promise<void> {
             const mealType = payload.meal_type || 'Breakfast';
             console.log(`[Kafka Consumer] Processing ${mealType} meal tick at ${now.toISOString()}`);
 
+            const stats = { checked: 0, sent: 0, failed: 0, skipped: 0 };
             try {
                 const todayMidnight = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
                 const tomorrowMidnight = new Date(todayMidnight.getTime() + 24 * 60 * 60 * 1000);
@@ -31,6 +33,7 @@ export async function startMealReminderConsumer(): Promise<void> {
                 const users = await User.find({ fcm_device_token: { $exists: true, $ne: null } }).select('_id first_name fcm_device_token');
 
                 console.log(`[Kafka Consumer] Found ${users.length} users registered for meal notifications.`);
+                stats.checked = users.length;
 
                 for (const user of users) {
                     // Check if user has a daily meals plan today (or default free plan)
@@ -52,11 +55,17 @@ export async function startMealReminderConsumer(): Promise<void> {
                             .populate('meals.mealId');
                     }
 
-                    if (!plan) continue;
+                    if (!plan) {
+                        stats.skipped++;
+                        continue;
+                    }
 
                     // Find meal matching the mealType
                     const mealItem = plan.meals.find(m => m.meal_type.toLowerCase() === mealType.toLowerCase());
-                    if (!mealItem) continue;
+                    if (!mealItem) {
+                        stats.skipped++;
+                        continue;
+                    }
 
                     const mealObj: any = mealItem.mealId || {};
                     const mealName = mealObj.name || `${mealType} Meal`;
@@ -77,14 +86,18 @@ export async function startMealReminderConsumer(): Promise<void> {
                         { type: 'meal_reminder', mealType, planId: plan._id.toString() }
                     );
 
+                    if (sent) stats.sent++;
+                    else stats.failed++;
                     if (sent) {
                         console.log(`[Kafka Consumer] ✅ ${mealType} push sent to user ${user._id}`);
                     } else {
                         console.warn(`[Kafka Consumer] ⚠️ FCM push failed for user ${user._id}`);
                     }
                 }
+                await jobRan('meal_reminders', stats, mealType);
             } catch (err) {
                 console.error('[Kafka Consumer] Error sending meal notifications:', err);
+                await jobFailed('meal_reminders', err, mealType);
             }
         },
     });

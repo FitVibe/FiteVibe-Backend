@@ -1,6 +1,6 @@
 import { kafka, TOPICS } from './kafkaClient';
-import { delCache } from '../memcached/memcachedClient';
 import { challengeCommunityRepository, notificationService } from '@/app/services';
+import { invalidateChallengeFeed } from '@/app/services/ChallengeCommunityService';
 
 const consumer = kafka.consumer({ groupId: 'fitvibe-challenge-reactions-group' });
 
@@ -24,7 +24,7 @@ export async function startChallengeReactionConsumer(): Promise<void> {
 
                 // 2. Cache Invalidation Action: Flush challenge feed cache in Memcached
                 if (post.challengeId) {
-                    await delCache(`challenge:posts:${post.challengeId}`);
+                    await invalidateChallengeFeed(post.challengeId);
                 }
 
                 // 3. Notification Action: Persist in DB and send FCM push notification to Post Author

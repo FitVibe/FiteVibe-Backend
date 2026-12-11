@@ -10,7 +10,8 @@ export class MongoChallengeCommunityRepository implements IChallengeCommunityRep
     }
 
     async getChallengePosts(challengeId: string | Types.ObjectId, skip: number = 0, limit: number = 20): Promise<ChallengePostEntity[]> {
-        return await Post.find({ challengeId: new Types.ObjectId(challengeId) })
+        // Posts an admin hid are left out of the members' feed.
+        return await Post.find({ challengeId: new Types.ObjectId(challengeId), hiddenAt: null })
             .sort({ createdAt: -1 })
             .skip(skip)
             .limit(limit)
@@ -29,7 +30,7 @@ export class MongoChallengeCommunityRepository implements IChallengeCommunityRep
     }
 
     async getPostComments(postId: string | Types.ObjectId): Promise<ChallengePostCommentEntity[]> {
-        return await Comment.find({ postId: new Types.ObjectId(postId) })
+        return await Comment.find({ postId: new Types.ObjectId(postId), hiddenAt: null })
             .sort({ createdAt: 1 })
             .populate('userId', 'username first_name last_name profile_image');
     }
@@ -75,6 +76,16 @@ export class MongoChallengeCommunityRepository implements IChallengeCommunityRep
             userId: new Types.ObjectId(userId),
         });
         return reaction ? reaction.reactionType : null;
+    }
+
+    /** The reader's reaction on each of these posts, in one query. */
+    async getUserReactions(postIds: Array<string | Types.ObjectId>, userId: string | Types.ObjectId): Promise<Map<string, string>> {
+        if (postIds.length === 0) return new Map();
+        const rows = await Reaction.find({
+            postId: { $in: postIds.map((id) => new Types.ObjectId(id)) },
+            userId: new Types.ObjectId(userId),
+        }).select('postId reactionType').lean();
+        return new Map(rows.map((r) => [String(r.postId), r.reactionType]));
     }
 
     async incrementReactionsCount(postId: string | Types.ObjectId, delta: number): Promise<void> {

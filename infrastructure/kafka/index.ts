@@ -1,3 +1,4 @@
+import { jobStarted, jobUnavailable } from '@/infrastructure/jobs/jobStatusRecorder';
 import { startWaterReminderProducer } from './waterReminderProducer';
 import { startWaterReminderConsumer } from './waterReminderConsumer';
 import { startWorkoutReminderProducer } from './workoutReminderProducer';
@@ -26,8 +27,10 @@ export async function startKafkaPipelines(): Promise<void> {
         await startWaterReminderProducer();
         await startWaterReminderConsumer();
         console.log('[Kafka] Water reminder pipeline started.');
+        await jobStarted('water_reminders');
     } catch (err: any) {
         console.warn('[Kafka] Water reminder pipeline skipped (Kafka broker not reachable at localhost:9092)');
+        await jobUnavailable('water_reminders', err);
     }
 
     // Workout reminder pipeline
@@ -35,8 +38,10 @@ export async function startKafkaPipelines(): Promise<void> {
         await startWorkoutReminderProducer();
         await startWorkoutReminderConsumer();
         console.log('[Kafka] Workout reminder pipeline started.');
+        await jobStarted('workout_reminders');
     } catch (err: any) {
         console.warn('[Kafka] Workout reminder pipeline skipped (Kafka broker not reachable at localhost:9092)');
+        await jobUnavailable('workout_reminders', err);
     }
 
     // Meal reminder pipeline
@@ -44,8 +49,10 @@ export async function startKafkaPipelines(): Promise<void> {
         await startMealReminderProducer();
         await startMealReminderConsumer();
         console.log('[Kafka] Meal reminder pipeline started.');
+        await jobStarted('meal_reminders');
     } catch (err: any) {
         console.warn('[Kafka] Meal reminder pipeline skipped (Kafka broker not reachable at localhost:9092)');
+        await jobUnavailable('meal_reminders', err);
     }
 
     // Challenge reactions pipeline

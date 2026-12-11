@@ -30,6 +30,10 @@ import LibraryService from "./services/LibraryService";
 import DailyPlanService from "./services/DailyPlanService";
 import PaymentEventService from "./services/PaymentEventService";
 import AdminSubscriptionService from "./services/AdminSubscriptionService";
+import AdminCommunityService from "./services/AdminCommunityService";
+import BroadcastService from "./services/BroadcastService";
+import ReminderHealthService from "./services/ReminderHealthService";
+import { sendPushBatch } from "@/infrastructure/firebase/firebaseAdmin";
 
 const mongoDBInstance = new MongoDBDatabase();
 
@@ -52,7 +56,10 @@ export const paymentEventService = new PaymentEventService(paymentGateway);
 export const subscriptionService = new SubscriptionService(subscriptionRepository, userRepository, paymentGateway, paymentEventService);
 export const auditService = new AuditService();
 export const adminSubscriptionService = new AdminSubscriptionService(paymentGateway, auditService);
-export const adminUserService = new AdminUserService(auditService, adminSubscriptionService);
+export const adminCommunityService = new AdminCommunityService(auditService);
+export const reminderHealthService = new ReminderHealthService();
+export const broadcastService = new BroadcastService(auditService, sendPushBatch);
+export const adminUserService = new AdminUserService(auditService, adminSubscriptionService, adminCommunityService, reminderHealthService);
 export const contentChallengeService = new ContentChallengeService(auditService);
 export const libraryService = new LibraryService(auditService);
 export const dailyPlanService = new DailyPlanService(auditService);
