@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { adminCommunityController, adminController, adminNotificationController, adminSubscriptionController } from "../controllers";
+import { adminCommunityController, adminController, adminNotificationController, adminSubscriptionController, websiteController } from "../controllers";
 import { isAuthenticated, requireRole } from "../middlewares/authMiddleware";
 
 const router = Router();
@@ -8,6 +8,7 @@ const router = Router();
 router.use(isAuthenticated, requireRole("admin"));
 
 router.get("/summary", adminController.summary);
+router.get("/stats", websiteController.overview);
 router.get("/users", adminController.listUsers);
 router.post("/users", adminController.createUser);
 router.get("/users/:id", adminController.getUser);
@@ -45,5 +46,15 @@ router.post("/notifications/broadcasts", adminNotificationController.broadcast);
 router.get("/notifications/broadcasts", adminNotificationController.history);
 router.get("/notifications/broadcasts/:id", adminNotificationController.getBroadcast);
 router.get("/notifications/reminders", adminNotificationController.reminderHealth);
+
+// The public website's contact messages and newsletter subscribers
+router.get("/website/messages", websiteController.messages);
+router.get("/website/messages/export", websiteController.exportMessages);
+router.patch("/website/messages/:id", websiteController.setMessageStatus);
+router.delete("/website/messages/:id", websiteController.deleteMessage);
+router.get("/website/subscribers", websiteController.subscribers);
+router.get("/website/subscribers/export", websiteController.exportSubscribers);
+router.post("/website/subscribers/:id/unsubscribe", websiteController.unsubscribe);
+router.delete("/website/subscribers/:id", websiteController.deleteSubscriber);
 
 export default router;

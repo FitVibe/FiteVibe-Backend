@@ -47,9 +47,14 @@ export type AuditAction =
     | 'community.comment_restored'
     | 'community.comment_deleted'
     | 'community.reports_dismissed'
-    | 'notification.broadcast_sent';
+    | 'notification.broadcast_sent'
+    | 'website.message_deleted'
+    | 'website.messages_exported'
+    | 'website.subscriber_unsubscribed'
+    | 'website.subscriber_deleted'
+    | 'website.subscribers_exported';
 
-export const AUDIT_TARGETS = ['user', 'file', 'challenge', 'workout', 'meal', 'training_plan', 'meal_plan', 'post', 'comment', 'broadcast'] as const;
+export const AUDIT_TARGETS = ['user', 'file', 'challenge', 'workout', 'meal', 'training_plan', 'meal_plan', 'post', 'comment', 'broadcast', 'contact_message', 'subscriber'] as const;
 export type AuditTarget = (typeof AUDIT_TARGETS)[number];
 
 export interface AuditLogEntity {

@@ -18,6 +18,7 @@ import AuditService from './AuditService';
 import AdminSubscriptionService, { STATE_MATCH } from './AdminSubscriptionService';
 import type AdminCommunityService from './AdminCommunityService';
 import type ReminderHealthService from './ReminderHealthService';
+import type WebsiteService from './WebsiteService';
 import { FREE_ACCESS_GATEWAY, LIVE_STATUSES } from '@/domain/constants/PlanConstants';
 import { HttpError } from '../utils/httpError';
 import { ListQuery, ListResult, listResult, searchFilter } from '../utils/listQuery';
@@ -103,13 +104,14 @@ export default class AdminUserService {
         private readonly subscriptions: AdminSubscriptionService,
         private readonly community: AdminCommunityService,
         private readonly reminders: ReminderHealthService,
+        private readonly website: WebsiteService,
     ) {}
 
     /* ── Reading ─────────────────────────────────────────────────────── */
 
     async summary() {
         const weekAgo = Types.ObjectId.createFromTime(Math.floor((Date.now() - 7 * 24 * 60 * 60 * 1000) / 1000));
-        const [members, coaches, admins, pendingCoaches, suspended, newThisWeek, paymentProblems, openReports, reminderProblems] = await Promise.all([
+        const [members, coaches, admins, pendingCoaches, suspended, newThisWeek, paymentProblems, openReports, reminderProblems, newMessages] = await Promise.all([
             User.countDocuments({ account_type: 'client' }),
             User.countDocuments(approvedCoach),
             User.countDocuments({ account_type: 'admin' }),
@@ -119,8 +121,9 @@ export default class AdminUserService {
             Subscription.countDocuments(STATE_MATCH.problems),
             this.community.openReportCount(),
             this.reminders.problemCount(),
+            this.website.newMessageCount(),
         ]);
-        return { members, coaches, admins, pendingCoaches, suspended, newThisWeek, paymentProblems, openReports, reminderProblems };
+        return { members, coaches, admins, pendingCoaches, suspended, newThisWeek, paymentProblems, openReports, reminderProblems, newMessages };
     }
 
     async listUsers(q: ListQuery, filters: UserFilters): Promise<ListResult<AdminUserView>> {

@@ -12,7 +12,8 @@ import ContentController from "./controllers/ContentController";
 import AdminSubscriptionController from "./controllers/AdminSubscriptionController";
 import AdminCommunityController from "./controllers/AdminCommunityController";
 import AdminNotificationController from "./controllers/AdminNotificationController";
-import { userService, homeService, waterService, challengeService, challengeCommunityService, notificationService, settingsService, subscriptionService, adminUserService, auditService, contentChallengeService, libraryService, dailyPlanService, adminSubscriptionService, paymentEventService, adminCommunityService, broadcastService, reminderHealthService } from "./services";
+import WebsiteController from "./controllers/WebsiteController";
+import { userService, homeService, waterService, challengeService, challengeCommunityService, notificationService, settingsService, subscriptionService, adminUserService, auditService, contentChallengeService, libraryService, dailyPlanService, adminSubscriptionService, paymentEventService, adminCommunityService, broadcastService, reminderHealthService, websiteService, adminStatsService } from "./services";
 import { userValidator } from "./validators";
 import { credentialsValidator } from "./validators";
 
@@ -30,3 +31,4 @@ export const contentController = new ContentController(contentChallengeService, 
 export const adminSubscriptionController = new AdminSubscriptionController(adminSubscriptionService, paymentEventService, adminUserService);
 export const adminCommunityController = new AdminCommunityController(adminCommunityService);
 export const adminNotificationController = new AdminNotificationController(broadcastService, reminderHealthService);
+export const websiteController = new WebsiteController(websiteService, adminStatsService);

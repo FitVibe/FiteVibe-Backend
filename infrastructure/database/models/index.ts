@@ -16,6 +16,8 @@ import PaymentEvent from './paymentEventModel';
 import Report from './reportModel';
 import Broadcast from './broadcastModel';
 import { JobStatus, JobRun } from './jobStatusModel';
+import ContactMessage from './contactMessageModel';
+import NewsletterSubscriber from './newsletterSubscriberModel';
 
 export {
     User,
@@ -39,4 +41,6 @@ export {
     Broadcast,
     JobStatus,
     JobRun,
+    ContactMessage,
+    NewsletterSubscriber,
 };

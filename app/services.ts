@@ -33,6 +33,8 @@ import AdminSubscriptionService from "./services/AdminSubscriptionService";
 import AdminCommunityService from "./services/AdminCommunityService";
 import BroadcastService from "./services/BroadcastService";
 import ReminderHealthService from "./services/ReminderHealthService";
+import WebsiteService from "./services/WebsiteService";
+import AdminStatsService from "./services/AdminStatsService";
 import { sendPushBatch } from "@/infrastructure/firebase/firebaseAdmin";
 
 const mongoDBInstance = new MongoDBDatabase();
@@ -59,7 +61,9 @@ export const adminSubscriptionService = new AdminSubscriptionService(paymentGate
 export const adminCommunityService = new AdminCommunityService(auditService);
 export const reminderHealthService = new ReminderHealthService();
 export const broadcastService = new BroadcastService(auditService, sendPushBatch);
-export const adminUserService = new AdminUserService(auditService, adminSubscriptionService, adminCommunityService, reminderHealthService);
+export const websiteService = new WebsiteService(auditService);
+export const adminStatsService = new AdminStatsService(adminSubscriptionService);
+export const adminUserService = new AdminUserService(auditService, adminSubscriptionService, adminCommunityService, reminderHealthService, websiteService);
 export const contentChallengeService = new ContentChallengeService(auditService);
 export const libraryService = new LibraryService(auditService);
 export const dailyPlanService = new DailyPlanService(auditService);

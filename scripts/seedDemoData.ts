@@ -2,7 +2,8 @@
  * Demo data for every collection the base seed leaves empty: members, coaches and an admin,
  * their settings, streaks, water, plan check-ins, challenge progress, community posts with
  * comments, reactions and reports, notifications, subscriptions and payment events,
- * admin messages, the admin audit trail and reminder job history.
+ * admin messages, the admin audit trail, reminder job history, and website contact messages
+ * and newsletter subscribers.
  *
  * Every demo account uses an @demo.fitvibe.local email. removeDemoData() deletes those
  * accounts and everything tied to them, so the seed can run again without duplicates
@@ -30,6 +31,8 @@ import Report from '../infrastructure/database/models/reportModel';
 import Broadcast from '../infrastructure/database/models/broadcastModel';
 import AuditLog from '../infrastructure/database/models/auditLogModel';
 import { JobRun, JobRunStats, JobStatus } from '../infrastructure/database/models/jobStatusModel';
+import ContactMessage from '../infrastructure/database/models/contactMessageModel';
+import NewsletterSubscriber from '../infrastructure/database/models/newsletterSubscriberModel';
 
 export const DEMO_EMAIL_DOMAIN = 'demo.fitvibe.local';
 const DEMO_EMAIL = /@demo\.fitvibe\.local$/;
@@ -47,6 +50,7 @@ type Tier = 'standard' | 'professional' | 'ultimate';
 
 /** Deletes the demo accounts from an earlier run and everything that belongs to them. */
 export async function removeDemoData(): Promise<number> {
+    await Promise.all([ContactMessage.deleteMany({ email: DEMO_EMAIL }), NewsletterSubscriber.deleteMany({ email: DEMO_EMAIL })]);
     const users = await User.find({ email: DEMO_EMAIL }, '_id').lean();
     const ids = users.map((u) => u._id as Id);
     if (ids.length === 0) {
@@ -363,6 +367,28 @@ export async function seedDemoData(ctx: DemoContext): Promise<Record<string, num
         mealCopy('youssef', { Breakfast: todayAt(6, 50), Lunch: todayAt(13, 5), Snacks: todayAt(16, 0) }),
     ];
     await DailyMeals.insertMany(mealCopies);
+
+    // Earlier days, so the analytics show weeks of activity: from when each member joined until
+    // they last opened the app. Keen members train every other day, the rest every third day.
+    const pastTraining: any[] = [];
+    const pastMeals: any[] = [];
+    const mealTypes: string[] = ctx.todayMeals.meals.map((m: any) => m.meal_type);
+    PEOPLE.filter((p) => p.type === 'client' && !p.suspended && p.streak).forEach((p, n) => {
+        const cadence = ['amira', 'youssef', 'lucas', 'adam'].includes(p.key) ? 2 : 3;
+        for (let d = Math.min(p.joined, 80) - 1; d >= Math.max(1, p.streak![1]); d--) {
+            const day = utcDay(ago(d));
+            if ((d + n) % cadence === 0) {
+                pastTraining.push({ ...trainingCopy(p.key, new Date(day.getTime() + (6 + ((d + n) % 4)) * HOUR)), date: day });
+            }
+            if ((d + n) % 3 !== 2) {
+                const count = 1 + ((d * 7 + n) % Math.min(3, mealTypes.length));
+                const logged = Object.fromEntries(mealTypes.slice(0, count).map((type, i) => [type, new Date(day.getTime() + (8 + i * 4) * HOUR)]));
+                pastMeals.push({ ...mealCopy(p.key, logged), date: day });
+            }
+        }
+    });
+    await DailyTrainingPlanner.insertMany(pastTraining);
+    await DailyMeals.insertMany(pastMeals);
 
     /* Coach content */
 
@@ -927,6 +953,142 @@ export async function seedDemoData(ctx: DemoContext): Promise<Record<string, num
         })),
     ]);
 
+    /* Website: contact form messages and newsletter sign-ups from visitors */
+
+    const visitor = (local: string) => `${local}@${DEMO_EMAIL_DOMAIN}`;
+    const contactSpec: Array<{ name: string; local: string; subject: string; message: string; language: 'en' | 'ar'; status: 'new' | 'read' | 'archived'; at: Date }> = [
+        {
+            name: 'Claire Dubois',
+            local: 'claire.dubois',
+            subject: 'Team plan for our office',
+            message:
+                'Hello, we are a team of 40 at a design studio and would like to offer FitVibe to everyone. Do you have company pricing, and can one person manage the accounts?',
+            language: 'en',
+            status: 'new',
+            at: ago(0, 2),
+        },
+        {
+            name: 'خديجة بن عمار',
+            local: 'khadija.benamar',
+            subject: 'خطة وجبات لشهر رمضان',
+            message: 'السلام عليكم، هل توجد خطة وجبات خاصة بشهر رمضان بين الإفطار والسحور؟ وهل يمكن تعديل مواعيد التذكير؟',
+            language: 'ar',
+            status: 'new',
+            at: ago(0, 7),
+        },
+        {
+            name: 'Mehdi Larbi',
+            local: 'mehdi.larbi',
+            subject: 'Joining as a nutritionist',
+            message:
+                'I am a certified sports nutritionist with six years of practice. How do I apply to coach on FitVibe, and what do you need from me?',
+            language: 'en',
+            status: 'new',
+            at: ago(1, 4),
+        },
+        {
+            name: 'Tom Becker',
+            local: 'tom.becker',
+            subject: 'Feedback after three months',
+            message:
+                'Long message on purpose. I have used the app every morning for three months. The workout plans are great and the water reminders actually work. Two things would help: a way to swap one exercise in a plan when the gym machine is taken, and a weekly summary of what I finished. I would also love to see how many points I need to reach the next place in a challenge. Thanks for building this, it has changed my routine.',
+            language: 'en',
+            status: 'new',
+            at: ago(2, 3),
+        },
+        {
+            name: 'Lina Farouk',
+            local: 'lina.farouk',
+            subject: 'Cannot sign in after changing my password',
+            message: 'I changed my password yesterday and now the app says my details are wrong. I use the same email as before.',
+            language: 'en',
+            status: 'read',
+            at: ago(3, 5),
+        },
+        {
+            name: 'سليم حداد',
+            local: 'salim.haddad',
+            subject: 'ملاحظات على الوجبات',
+            message: 'الوجبات ممتازة لكن بعض المكونات غير متوفرة عندنا. هل يمكن إضافة بدائل لكل وجبة؟',
+            language: 'ar',
+            status: 'read',
+            at: ago(6, 1),
+        },
+        {
+            name: 'Paolo Rossi',
+            local: 'paolo.rossi',
+            subject: 'Partnership with our gym',
+            message: 'We run two gyms in the city and would like to recommend FitVibe to our members. Is there a partner programme?',
+            language: 'en',
+            status: 'archived',
+            at: ago(12, 6),
+        },
+        {
+            name: 'Aya Nakamura',
+            local: 'aya.nakamura',
+            subject: 'Charged twice this month',
+            message: 'My card shows two payments for the Ultimate plan this month. Can you check and refund one of them?',
+            language: 'en',
+            status: 'archived',
+            at: ago(20, 2),
+        },
+    ];
+    const contactDocs = await ContactMessage.insertMany(
+        contactSpec.map((m) => ({
+            name: m.name,
+            email: visitor(m.local),
+            subject: m.subject,
+            message: m.message,
+            language: m.language,
+            status: m.status,
+            ...(m.status !== 'new' ? { readAt: new Date(m.at.getTime() + 3 * HOUR) } : {}),
+            createdAt: m.at,
+            updatedAt: m.at,
+        })),
+    );
+
+    // Sign-ups spread over the last twelve weeks, a few more each week, so the list and its growth look real.
+    const readers = [
+        'julia.weber', 'karim.mansour', 'sophie.martin', 'yasmine.ali', 'noah.fischer', 'leila.bouzid', 'ethan.clark', 'rania.saad',
+        'marco.bianchi', 'salma.idrissi', 'oliver.hughes', 'hiba.zerrouki', 'lea.girard', 'anas.belkacem', 'chloe.petit', 'mariam.nasser',
+        'felix.wagner', 'dina.khoury', 'hugo.lambert', 'zineb.amrani', 'nina.kovac', 'bilal.cherif', 'eva.novak', 'fares.taleb',
+    ];
+    const subscriberDocs = await NewsletterSubscriber.insertMany(
+        readers.map((local, i) => {
+            const days = Math.round(((readers.length - 1 - i) / (readers.length - 1)) * 80) + (i % 3);
+            const subscribedAt = ago(days, (i * 5) % 24);
+            const unsubscribed = i === 3 || i === 9 || i === 15;
+            return {
+                email: visitor(local),
+                language: i % 3 === 1 ? 'ar' : 'en',
+                status: unsubscribed ? 'unsubscribed' : 'subscribed',
+                subscribedAt,
+                ...(unsubscribed ? { unsubscribedAt: new Date(subscribedAt.getTime() + 9 * DAY) } : {}),
+                createdAt: subscribedAt,
+                updatedAt: subscribedAt,
+            };
+        }),
+    );
+    const leaver = subscriberDocs[3];
+    const mask = (email: string) => `${email.slice(0, 1)}•••@${email.split('@')[1]}`;
+    await AuditLog.insertMany([
+        {
+            actorId: id.admin,
+            action: 'website.subscriber_unsubscribed',
+            targetType: 'subscriber',
+            targetId: leaver._id,
+            targetLabel: mask(leaver.email),
+            createdAt: leaver.unsubscribedAt,
+        },
+        {
+            actorId: id.admin,
+            action: 'website.subscribers_exported',
+            targetType: 'subscriber',
+            targetLabel: `${subscriberDocs.filter((d) => d.status === 'subscribed').length} subscribers`,
+            createdAt: ago(4, 2),
+        },
+    ]);
+
     /* Reminder job history: the server records real runs itself; these fill the last day */
 
     const runs: Array<{ job: 'water_reminders' | 'workout_reminders' | 'meal_reminders'; at: Date; ok: boolean; detail?: string; stats?: JobRunStats; error?: string }> = [];
@@ -974,7 +1136,7 @@ export async function seedDemoData(ctx: DemoContext): Promise<Record<string, num
         dailyLogins: await DailyLogin.countDocuments({ userId: { $in: Object.values(id) } }),
         drinkWaterTasks: waterTasks.length,
         dailyTasks: dailyTasks.length,
-        memberPlanCopies: trainingCopies.length + mealCopies.length,
+        memberPlanCopies: trainingCopies.length + mealCopies.length + pastTraining.length + pastMeals.length,
         coachChallenges: 2,
         coachWorkoutsAndMeals: 3,
         enrollments: await UserChallenge.countDocuments({ userId: { $in: Object.values(id) } }),
@@ -988,5 +1150,7 @@ export async function seedDemoData(ctx: DemoContext): Promise<Record<string, num
         broadcasts: broadcastDocs.length,
         auditEntries: await AuditLog.countDocuments({ actorId: id.admin }),
         jobRuns: runs.length,
+        contactMessages: contactDocs.length,
+        newsletterSubscribers: subscriberDocs.length,
     };
 }
