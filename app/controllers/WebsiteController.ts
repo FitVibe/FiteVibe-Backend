@@ -1,5 +1,7 @@
 import { Request, Response } from 'express';
 import AdminStatsService from '../services/AdminStatsService';
+import ArticleService from '../services/ArticleService';
+import TestimonialService from '../services/TestimonialService';
 import WebsiteService, { CsvFile, MESSAGE_SORTS, SUBSCRIBER_SORTS } from '../services/WebsiteService';
 import { sendError } from '../utils/httpError';
 import { parseListQuery } from '../utils/listQuery';
@@ -7,7 +9,23 @@ import { idParam } from '../utils/validate';
 
 const NO_MESSAGE = 'This message does not exist.';
 const NO_SUBSCRIBER = 'This subscriber does not exist.';
+const NO_TESTIMONIAL = 'This testimonial does not exist.';
 const str = (v: unknown) => (typeof v === 'string' ? v : undefined);
+/** Public lists are small pages: the landing page asks for a few, the blog for a page at a time. */
+const PUBLIC_PAGE = { sorts: { newest: {} }, defaultSort: 'newest', maxLimit: 24 };
+
+type Handler = (req: Request, res: Response) => Promise<unknown>;
+
+/** Runs a handler and answers { status: 'success', data }, or the API's error shape. */
+const route = (context: string, fn: Handler, opts: { created?: boolean; cache?: number } = {}) => async (req: Request, res: Response) => {
+    try {
+        const data = await fn(req, res);
+        if (opts.cache) res.setHeader('Cache-Control', `public, max-age=${opts.cache}`);
+        res.status(opts.created ? 201 : 200).json({ status: 'success', data: data ?? { deleted: true } });
+    } catch (error) {
+        sendError(res, error, `WebsiteController.${context}`);
+    }
+};
 
 function sendCsv(res: Response, file: CsvFile) {
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
@@ -26,6 +44,8 @@ export default class WebsiteController {
     constructor(
         private readonly website: WebsiteService,
         private readonly stats: AdminStatsService,
+        private readonly articles: ArticleService,
+        private readonly testimonials: TestimonialService,
     ) {}
 
     /* ── Public ─────────────────────────────────────────────────────── */
@@ -57,7 +77,31 @@ export default class WebsiteController {
         }
     };
 
+    /** GET /api/site/articles?topic=&language=&prefer=&skip=&limit= */
+    articleList = route(
+        'articleList',
+        (req) =>
+            this.articles.publicList(parseListQuery(req.query, PUBLIC_PAGE), {
+                topic: str(req.query.topic),
+                language: str(req.query.language),
+                prefer: str(req.query.prefer),
+            }),
+        { cache: 60 },
+    );
+
+    /** GET /api/site/articles/:slug */
+    article = route('article', (req) => this.articles.publicGet(String(req.params.slug ?? '')), { cache: 60 });
+
+    /** GET /api/site/testimonials */
+    testimonialList = route('testimonialList', () => this.testimonials.publicList(), { cache: 60 });
+
     /* ── Admin ──────────────────────────────────────────────────────── */
+
+    adminTestimonials = route('adminTestimonials', () => this.testimonials.list());
+    createTestimonial = route('createTestimonial', (req) => this.testimonials.create(req.user as any, req.body), { created: true });
+    updateTestimonial = route('updateTestimonial', (req) => this.testimonials.update(req.user as any, idParam(req, NO_TESTIMONIAL), req.body));
+    reorderTestimonials = route('reorderTestimonials', (req) => this.testimonials.reorder(req.user as any, req.body?.ids));
+    deleteTestimonial = route('deleteTestimonial', (req) => this.testimonials.remove(req.user as any, idParam(req, NO_TESTIMONIAL)));
 
     overview = async (_req: Request, res: Response) => {
         try {

@@ -35,6 +35,8 @@ import BroadcastService from "./services/BroadcastService";
 import ReminderHealthService from "./services/ReminderHealthService";
 import WebsiteService from "./services/WebsiteService";
 import AdminStatsService from "./services/AdminStatsService";
+import ArticleService from "./services/ArticleService";
+import TestimonialService from "./services/TestimonialService";
 import { sendPushBatch } from "@/infrastructure/firebase/firebaseAdmin";
 
 const mongoDBInstance = new MongoDBDatabase();
@@ -67,6 +69,8 @@ export const adminUserService = new AdminUserService(auditService, adminSubscrip
 export const contentChallengeService = new ContentChallengeService(auditService);
 export const libraryService = new LibraryService(auditService);
 export const dailyPlanService = new DailyPlanService(auditService);
+export const articleService = new ArticleService(auditService);
+export const testimonialService = new TestimonialService(auditService);
 
 export const notificationService = new NotificationService(
     notificationRepository,

@@ -13,7 +13,7 @@ import AdminSubscriptionController from "./controllers/AdminSubscriptionControll
 import AdminCommunityController from "./controllers/AdminCommunityController";
 import AdminNotificationController from "./controllers/AdminNotificationController";
 import WebsiteController from "./controllers/WebsiteController";
-import { userService, homeService, waterService, challengeService, challengeCommunityService, notificationService, settingsService, subscriptionService, adminUserService, auditService, contentChallengeService, libraryService, dailyPlanService, adminSubscriptionService, paymentEventService, adminCommunityService, broadcastService, reminderHealthService, websiteService, adminStatsService } from "./services";
+import { userService, homeService, waterService, challengeService, challengeCommunityService, notificationService, settingsService, subscriptionService, adminUserService, auditService, contentChallengeService, libraryService, dailyPlanService, adminSubscriptionService, paymentEventService, adminCommunityService, broadcastService, reminderHealthService, websiteService, adminStatsService, articleService, testimonialService } from "./services";
 import { userValidator } from "./validators";
 import { credentialsValidator } from "./validators";
 
@@ -27,8 +27,8 @@ export const profileController = new ProfileController(userService);
 export const subscriptionController = new SubscriptionController(subscriptionService);
 export const adminController = new AdminController(adminUserService, auditService);
 export const uploadController = new UploadController(auditService);
-export const contentController = new ContentController(contentChallengeService, libraryService, dailyPlanService);
+export const contentController = new ContentController(contentChallengeService, libraryService, dailyPlanService, articleService);
 export const adminSubscriptionController = new AdminSubscriptionController(adminSubscriptionService, paymentEventService, adminUserService);
 export const adminCommunityController = new AdminCommunityController(adminCommunityService);
 export const adminNotificationController = new AdminNotificationController(broadcastService, reminderHealthService);
-export const websiteController = new WebsiteController(websiteService, adminStatsService);
+export const websiteController = new WebsiteController(websiteService, adminStatsService, articleService, testimonialService);

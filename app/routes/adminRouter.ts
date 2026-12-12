@@ -47,7 +47,7 @@ router.get("/notifications/broadcasts", adminNotificationController.history);
 router.get("/notifications/broadcasts/:id", adminNotificationController.getBroadcast);
 router.get("/notifications/reminders", adminNotificationController.reminderHealth);
 
-// The public website's contact messages and newsletter subscribers
+// The public website's contact messages, newsletter subscribers and testimonials
 router.get("/website/messages", websiteController.messages);
 router.get("/website/messages/export", websiteController.exportMessages);
 router.patch("/website/messages/:id", websiteController.setMessageStatus);
@@ -56,5 +56,10 @@ router.get("/website/subscribers", websiteController.subscribers);
 router.get("/website/subscribers/export", websiteController.exportSubscribers);
 router.post("/website/subscribers/:id/unsubscribe", websiteController.unsubscribe);
 router.delete("/website/subscribers/:id", websiteController.deleteSubscriber);
+router.get("/website/testimonials", websiteController.adminTestimonials);
+router.post("/website/testimonials", websiteController.createTestimonial);
+router.put("/website/testimonials/order", websiteController.reorderTestimonials);
+router.patch("/website/testimonials/:id", websiteController.updateTestimonial);
+router.delete("/website/testimonials/:id", websiteController.deleteTestimonial);
 
 export default router;

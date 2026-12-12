@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import ContentChallengeService from '../services/ContentChallengeService';
 import LibraryService from '../services/LibraryService';
 import DailyPlanService from '../services/DailyPlanService';
+import ArticleService from '../services/ArticleService';
 import { sendError } from '../utils/httpError';
 import { parseListQuery } from '../utils/listQuery';
 import { idParam } from '../utils/validate';
@@ -20,6 +21,13 @@ const PARTICIPANT_SORTS = {
 const WORKOUT_SORTS = { newest: { _id: -1 as const }, name: { name: 1 as const }, category: { category: 1 as const, name: 1 as const } };
 const MEAL_SORTS = { newest: { _id: -1 as const }, name: { name: 1 as const }, calories: { calories: -1 as const } };
 const PLAN_SORTS = { date: { date: -1 as const } };
+const ARTICLE_SORTS = {
+    updated: { updatedAt: -1 as const },
+    newest: { createdAt: -1 as const },
+    published: { publishedAt: -1 as const },
+    title: { title: 1 as const },
+};
+const NO_ARTICLE = 'This article does not exist.';
 
 type Handler = (req: Request, res: Response) => Promise<unknown>;
 
@@ -44,6 +52,7 @@ export default class ContentController {
         private readonly challenges: ContentChallengeService,
         private readonly library: LibraryService,
         private readonly plans: DailyPlanService,
+        private readonly articles: ArticleService,
     ) {}
 
     // Challenges
@@ -114,4 +123,19 @@ export default class ContentController {
     createMealDay = route('createMealDay', (req) => this.plans.createMeals(req.user as any, req.body), true);
     updateMealDay = route('updateMealDay', (req) => this.plans.updateMeals(req.user as any, idParam(req, 'This meal day does not exist.'), req.body));
     deleteMealDay = route('deleteMealDay', (req) => this.plans.deleteMeals(req.user as any, idParam(req, 'This meal day does not exist.')));
+
+    // Articles
+    listArticles = route('listArticles', (req) =>
+        this.articles.list(req.user as any, parseListQuery(req.query, { sorts: ARTICLE_SORTS, defaultSort: 'updated' }), {
+            status: str(req.query.status),
+            topic: str(req.query.topic),
+            language: str(req.query.language),
+            owner: str(req.query.owner),
+        }),
+    );
+    getArticle = route('getArticle', (req) => this.articles.get(req.user as any, idParam(req, NO_ARTICLE)));
+    createArticle = route('createArticle', (req) => this.articles.create(req.user as any, req.body), true);
+    updateArticle = route('updateArticle', (req) => this.articles.update(req.user as any, idParam(req, NO_ARTICLE), req.body));
+    setArticleStatus = route('setArticleStatus', (req) => this.articles.setStatus(req.user as any, idParam(req, NO_ARTICLE), req.body?.status));
+    deleteArticle = route('deleteArticle', (req) => this.articles.remove(req.user as any, idParam(req, NO_ARTICLE)));
 }

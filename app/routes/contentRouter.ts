@@ -28,6 +28,14 @@ router.get("/meals/:id", c.getMeal);
 router.patch("/meals/:id", c.updateMeal);
 router.delete("/meals/:id", c.deleteMeal);
 
+// Articles for the website's blog: a coach writes and publishes their own, admins everyone's.
+router.get("/articles", c.listArticles);
+router.post("/articles", c.createArticle);
+router.get("/articles/:id", c.getArticle);
+router.patch("/articles/:id", c.updateArticle);
+router.patch("/articles/:id/status", c.setArticleStatus);
+router.delete("/articles/:id", c.deleteArticle);
+
 // The shared daily templates every member sees: admins only.
 const adminOnly = requireRole("admin");
 router.get("/plans/training", adminOnly, c.listTrainingDays);

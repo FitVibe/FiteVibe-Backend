@@ -18,6 +18,8 @@ import Broadcast from './broadcastModel';
 import { JobStatus, JobRun } from './jobStatusModel';
 import ContactMessage from './contactMessageModel';
 import NewsletterSubscriber from './newsletterSubscriberModel';
+import Article from './articleModel';
+import Testimonial from './testimonialModel';
 
 export {
     User,
@@ -43,4 +45,6 @@ export {
     JobRun,
     ContactMessage,
     NewsletterSubscriber,
+    Article,
+    Testimonial,
 };

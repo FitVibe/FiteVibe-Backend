@@ -52,9 +52,22 @@ export type AuditAction =
     | 'website.messages_exported'
     | 'website.subscriber_unsubscribed'
     | 'website.subscriber_deleted'
-    | 'website.subscribers_exported';
+    | 'website.subscribers_exported'
+    | 'article.created'
+    | 'article.updated'
+    | 'article.published'
+    | 'article.unpublished'
+    | 'article.archived'
+    | 'article.restored'
+    | 'article.deleted'
+    | 'website.testimonial_created'
+    | 'website.testimonial_updated'
+    | 'website.testimonial_published'
+    | 'website.testimonial_unpublished'
+    | 'website.testimonial_deleted'
+    | 'website.testimonials_reordered';
 
-export const AUDIT_TARGETS = ['user', 'file', 'challenge', 'workout', 'meal', 'training_plan', 'meal_plan', 'post', 'comment', 'broadcast', 'contact_message', 'subscriber'] as const;
+export const AUDIT_TARGETS = ['user', 'file', 'challenge', 'workout', 'meal', 'training_plan', 'meal_plan', 'post', 'comment', 'broadcast', 'contact_message', 'subscriber', 'article', 'testimonial'] as const;
 export type AuditTarget = (typeof AUDIT_TARGETS)[number];
 
 export interface AuditLogEntity {

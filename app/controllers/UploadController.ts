@@ -19,7 +19,7 @@ const KINDS: Record<string, { ext: string; maxBytes: number; matches: (b: Buffer
     'video/webm': { ext: 'webm', maxBytes: 100 * MB, matches: (b) => b.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3])) },
 };
 
-const FOLDERS = ['challenges', 'workouts', 'meals', 'avatars', 'misc'] as const;
+const FOLDERS = ['challenges', 'workouts', 'meals', 'articles', 'testimonials', 'avatars', 'misc'] as const;
 
 export default class UploadController {
     constructor(private readonly audit: AuditService) {}

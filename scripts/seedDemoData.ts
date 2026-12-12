@@ -2,14 +2,16 @@
  * Demo data for every collection the base seed leaves empty: members, coaches and an admin,
  * their settings, streaks, water, plan check-ins, challenge progress, community posts with
  * comments, reactions and reports, notifications, subscriptions and payment events,
- * admin messages, the admin audit trail, reminder job history, and website contact messages
- * and newsletter subscribers.
+ * admin messages, the admin audit trail, reminder job history, website contact messages
+ * and newsletter subscribers, and blog articles and testimonials for the website.
  *
  * Every demo account uses an @demo.fitvibe.local email. removeDemoData() deletes those
  * accounts and everything tied to them, so the seed can run again without duplicates
  * and without touching real accounts.
  */
 import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
 import bcrypt from 'bcrypt';
 import { Types } from 'mongoose';
 import User from '../infrastructure/database/models/userModel';
@@ -33,6 +35,9 @@ import AuditLog from '../infrastructure/database/models/auditLogModel';
 import { JobRun, JobRunStats, JobStatus } from '../infrastructure/database/models/jobStatusModel';
 import ContactMessage from '../infrastructure/database/models/contactMessageModel';
 import NewsletterSubscriber from '../infrastructure/database/models/newsletterSubscriberModel';
+import Article from '../infrastructure/database/models/articleModel';
+import Testimonial from '../infrastructure/database/models/testimonialModel';
+import { getObjectUrl, uploadFile } from '../infrastructure/minio/minioClient';
 
 export const DEMO_EMAIL_DOMAIN = 'demo.fitvibe.local';
 const DEMO_EMAIL = /@demo\.fitvibe\.local$/;
@@ -82,6 +87,8 @@ export async function removeDemoData(): Promise<number> {
         Challenge.deleteMany({ createdBy: mine }),
         Workout.deleteMany({ createdBy: mine }),
         Meal.deleteMany({ createdBy: mine }),
+        Article.deleteMany({ createdBy: mine }),
+        Testimonial.deleteMany({ createdBy: mine }),
     ]);
     await Post.deleteMany({ _id: { $in: postIds } });
     await User.deleteMany({ _id: mine });
@@ -1089,6 +1096,270 @@ export async function seedDemoData(ctx: DemoContext): Promise<Record<string, num
         },
     ]);
 
+    /* Blog articles and testimonials for the website, with photos uploaded like the base seed's media */
+
+    const demoMediaDir = path.join(__dirname, 'assets_media', 'demo');
+    const demoImage = async (name: string): Promise<string> => {
+        const key = `demo/${name}`;
+        try {
+            return await uploadFile(key, fs.readFileSync(path.join(demoMediaDir, name)), 'image/jpeg');
+        } catch {
+            return getObjectUrl(key);
+        }
+    };
+    const words = (body: string) => Math.max(1, Math.ceil(body.split(/\s+/).filter(Boolean).length / 200));
+    const slug = (title: string, _id: Id) =>
+        `${title.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 70).replace(/-+$/, '')}-${String(_id).slice(-6)}`;
+
+    interface ArticleSpec {
+        who: string;
+        title: string;
+        topic: 'training' | 'nutrition';
+        language: Lang;
+        cover: string;
+        excerpt?: string;
+        body: string;
+        created: number;
+        /** Days since it was first published. */
+        published?: number;
+        /** Days since it was archived. */
+        archived?: number;
+    }
+    const articleSpec: ArticleSpec[] = [
+        {
+            who: 'sofia', title: 'Five warm-up moves before heavy lifts', topic: 'training', language: 'en', cover: 'article-pushups.jpg', created: 54, published: 52,
+            excerpt: 'Ten minutes is enough to get your joints moving and your muscles ready. Here is the routine I give every member before a heavy session.',
+            body: `Cold muscles and stiff joints are the most common reason a heavy set feels wrong. A short warm-up raises your body temperature, wakes up the muscles you are about to load and lets you check how your body feels today.
+
+## The routine
+
+Do each move for about a minute, then go straight into your first light set.
+
+1. **Brisk walk or easy bike.** Two or three minutes, just enough to breathe a little faster.
+2. **Leg swings.** Front to back, then side to side, holding a wall for balance.
+3. **Hip circles.** Big slow circles with each knee, ten each way.
+4. **Arm circles and band pull-aparts.** Small circles first, then bigger. A light band makes the shoulders work.
+5. **Bodyweight squats.** Ten slow reps, pausing at the bottom.
+
+## Then ramp up
+
+Your warm-up is not over when the routine ends. Start your first exercise with an empty bar or a very light weight, and add weight over two or three sets until you reach your working weight.
+
+## Signs you are ready
+
+- Your breathing is a little faster, but you can still talk.
+- The movement feels smooth through the full range.
+- Nothing pinches or feels sharp.
+
+If something hurts during the warm-up, skip that exercise today and tell your coach in the app.`,
+        },
+        {
+            who: 'karim', title: 'أيام راحة تعيد لك طاقتك فعلًا', topic: 'training', language: 'ar', cover: 'article-recovery.jpg', created: 40, published: 38,
+            excerpt: 'الراحة جزء من التدريب وليست استراحة منه. إليك كيف تجعل يوم الراحة يعمل لصالحك.',
+            body: `يتطوّر جسمك في الساعات التي تلي التمرين، لا أثناءه. لهذا فإن يوم الراحة الجيد لا يقل أهمية عن حصة تدريب قوية.
+
+## ماذا تفعل في يوم الراحة
+
+- **تحرّك بخفة.** المشي من عشرين إلى ثلاثين دقيقة يحرّك الدم ويخفف التيبّس.
+- **تمارين الإطالة.** عشر دقائق للوركين والظهر والكتفين تكفي.
+- **اشرب الماء بانتظام.** تابع كمية الماء في التطبيق حتى في أيام الراحة.
+
+## النوم أولًا
+
+النوم أقوى وسيلة للتعافي. حاول أن تنام من سبع إلى تسع ساعات، وأن تنام وتستيقظ في الأوقات نفسها كل يوم.
+
+## علامات تحتاج فيها إلى راحة إضافية
+
+1. ألم في العضلات يستمر أكثر من ثلاثة أيام.
+2. تراجع في أدائك رغم أنك تتدرّب بانتظام.
+3. صعوبة في النوم أو شعور دائم بالتعب.
+
+إذا لاحظت هذه العلامات، خفّف شدة تدريبك لأسبوع واحد وأخبر مدربك عبر التطبيق.`,
+        },
+        {
+            who: 'admin', title: 'How much water do you need on training days?', topic: 'nutrition', language: 'en', cover: 'article-water.jpg', created: 31, published: 30,
+            excerpt: 'There is no single number for everyone. Start from your body weight, add what you lose in training, and let FitVibe remind you.',
+            body: `Water helps you control your body temperature, keeps your joints moving and carries nutrients to your muscles. Even a small drop in hydration can make a workout feel harder than it should.
+
+## A simple starting point
+
+A common rule of thumb is **about 30 to 35 ml of water for each kilogram of body weight** a day. Someone who weighs 70 kg would aim for roughly 2.1 to 2.5 litres.
+
+## Add what you lose in training
+
+- Drink a glass of water in the hour before you train.
+- Sip during your session, especially when it is hot or you sweat a lot.
+- After training, keep drinking until your urine is pale yellow again.
+
+## Let the app do the remembering
+
+Set your daily goal and cup size in FitVibe's water settings. The app reminds you during the day and shows how close you are to your goal.
+
+## When to ask for advice
+
+If you have a heart or kidney condition, or a doctor has told you to limit fluids, follow their advice instead of these numbers.`,
+        },
+        {
+            who: 'sofia', title: 'Plan a week of meals in one hour', topic: 'nutrition', language: 'en', cover: 'article-mealprep.jpg', created: 23, published: 21,
+            excerpt: 'One hour on Sunday saves you from deciding what to eat seven times a week. Here is the method I use with my members.',
+            body: `Most people do not eat badly because they lack knowledge. They eat badly because they are hungry and nothing is ready. A short weekly plan fixes that.
+
+## Step 1: Pick your base meals (15 minutes)
+
+Choose two breakfasts, three lunches and three dinners you enjoy. Repeating meals is fine; it makes shopping easier.
+
+## Step 2: Check the balance (10 minutes)
+
+For each meal, look for three things:
+
+- a source of protein, such as eggs, chicken, fish, lentils or yoghurt;
+- vegetables or fruit, ideally half the plate;
+- a slow-burning carbohydrate, such as oats, rice, potatoes or whole-grain bread.
+
+## Step 3: Write one shopping list (10 minutes)
+
+Group the list by aisle so the trip takes less time.
+
+## Step 4: Plan two cooking evenings (25 minutes)
+
+Decide which two evenings you will batch-cook. Cook grains and proteins in bulk and keep them in clear containers in the fridge.
+
+**Tip:** the meal plans in FitVibe already list ingredients and calories. Use them as a starting point and swap the meals you do not like.`,
+        },
+        {
+            who: 'karim', title: 'توقيت البروتين بلا خرافات', topic: 'nutrition', language: 'ar', cover: 'article-salmon.jpg', created: 13, published: 12,
+            excerpt: 'هل يجب أن تتناول البروتين خلال ثلاثين دقيقة بعد التمرين؟ ما يهم أكثر هو مجموع ما تأكله خلال اليوم.',
+            body: `تسمع كثيرًا عن «النافذة الذهبية» بعد التمرين، وأن عليك تناول البروتين فورًا وإلا ضاع مجهودك. الحقيقة أبسط من ذلك.
+
+## المجموع اليومي أهم من التوقيت
+
+ما يبني العضلات هو كمية البروتين التي تتناولها خلال اليوم كله. يحتاج معظم من يتدرّبون بانتظام إلى ما بين **1.2 و1.6 غرام لكل كيلوغرام من وزن الجسم** يوميًا.
+
+## وزّعه على وجباتك
+
+بدل وجبة واحدة كبيرة، قسّم البروتين على ثلاث أو أربع وجبات:
+
+1. بيض أو لبن في الفطور.
+2. دجاج أو سمك أو عدس في الغداء.
+3. وجبة خفيفة مثل الزبادي أو حفنة من المكسرات.
+4. مصدر بروتين في العشاء.
+
+## وماذا عن ما بعد التمرين؟
+
+وجبة فيها بروتين خلال ساعتين بعد التمرين فكرة جيدة، لكنها ليست سباقًا مع الوقت. إذا تدرّبت بعد الغداء مباشرة، فقد تناولت حاجتك بالفعل.
+
+إذا كانت لديك مشكلة صحية في الكلى، استشر طبيبك قبل زيادة البروتين.`,
+        },
+        {
+            who: 'sofia', title: 'A 20-minute session for busy days', topic: 'training', language: 'en', cover: 'article-ropes.jpg', created: 6, published: 5,
+            excerpt: 'No time for a full workout? This interval session fits in twenty minutes and needs a rope, or nothing at all.',
+            body: `Short sessions count. Twenty focused minutes beat an hour you keep putting off.
+
+## How it works
+
+Work hard for 30 seconds, then rest for 30 seconds. Do the five moves in order, rest for one minute, and repeat the circuit three times.
+
+1. **Battle ropes or fast arm swings.** Keep your knees soft and your back straight.
+2. **Squat jumps.** Land softly; swap them for bodyweight squats if your knees complain.
+3. **Mountain climbers.** Hands under your shoulders, drive the knees forward.
+4. **Push-ups.** Use a bench or your knees to keep good form.
+5. **High knees.** Stay on the balls of your feet.
+
+## Warm up and cool down
+
+Spend three minutes warming up before the first round, and three minutes walking and stretching at the end.
+
+## How hard should it feel?
+
+On a scale of one to ten, aim for seven or eight during the work intervals. You should be breathing hard but still in control of every rep.
+
+Log the session in FitVibe so it counts towards your weekly goal.`,
+        },
+        {
+            who: 'karim', title: 'كيف تبدأ بالأوزان الحرة', topic: 'training', language: 'ar', cover: 'article-dumbbells.jpg', created: 2,
+            body: `## لماذا الأوزان الحرة؟
+
+تعمل الأوزان الحرة على عضلات التوازن أكثر من الأجهزة.
+
+(مسودة: أكمل قسمَي اختيار الوزن الأول والتقنية الصحيحة.)`,
+        },
+        {
+            who: 'admin', title: 'Eat the rainbow: more vegetables in every meal', topic: 'nutrition', language: 'en', cover: 'article-vegetables.jpg', created: 78, published: 75, archived: 20,
+            excerpt: 'Colourful plates are an easy way to get more fibre, vitamins and minerals. Four habits make it automatic.',
+            body: `Different colours in vegetables and fruit usually mean different nutrients. You do not need to count them; you just need variety.
+
+## Four easy habits
+
+- **Add one vegetable to breakfast.** Tomatoes, spinach or peppers work well with eggs.
+- **Fill half your plate with vegetables** at lunch and dinner.
+- **Keep washed fruit in sight**, on the table or at the front of the fridge.
+- **Buy frozen vegetables.** They keep for months and are just as useful as fresh ones.
+
+## A colour check for your week
+
+Try to eat something from each group every few days: red (tomatoes, peppers), orange (carrots, pumpkin), green (broccoli, spinach), purple (aubergine, red cabbage) and white (onions, cauliflower).
+
+Small changes add up. Pick one habit this week and add another next week.`,
+        },
+    ];
+    const covers = Object.fromEntries(
+        await Promise.all([...new Set(articleSpec.map((a) => a.cover))].map(async (name) => [name, await demoImage(name)] as const)),
+    );
+    const articleDocs = await Article.insertMany(
+        articleSpec.map((a) => {
+            const _id = new Types.ObjectId();
+            const updated = ago(a.archived ?? a.published ?? a.created);
+            return {
+                _id,
+                title: a.title,
+                slug: slug(a.title, _id),
+                ...(a.excerpt ? { excerpt: a.excerpt } : {}),
+                body: a.body,
+                coverImage: covers[a.cover],
+                readingMinutes: words(a.body),
+                topic: a.topic,
+                language: a.language,
+                isPublished: a.published !== undefined && a.archived === undefined,
+                ...(a.published !== undefined ? { publishedAt: ago(a.published, 3) } : {}),
+                ...(a.archived !== undefined ? { archivedAt: ago(a.archived, 1) } : {}),
+                createdBy: id[a.who],
+                createdAt: ago(a.created, 5),
+                updatedAt: updated,
+            };
+        }),
+    );
+
+    const faces = await Promise.all(['testimonial-1.jpg', 'testimonial-2.jpg', 'testimonial-3.jpg'].map(demoImage));
+    const testimonialSpec = [
+        {
+            name: 'Lucas Moreau', detail: 'Member for 3 months · Muscle Burn challenge', language: 'en' as Lang, avatar: faces[0], consent: true, isPublished: true, at: 26,
+            quote: 'I had tried to lose weight on my own for years. The daily plans took the guesswork out of it, and the challenge kept me going on the days I wanted to skip. I am 8 kg lighter and I actually enjoy training now.',
+        },
+        {
+            name: 'Amira Khelifi', detail: 'عضوة منذ شهرين · خطة إنقاص الوزن', language: 'ar' as Lang, consent: true, isPublished: true, at: 19,
+            quote: 'تذكيرات الماء والوجبات غيّرت يومي بالكامل. أصبحت ألتزم بخطتي دون أن أفكّر فيها، ومدربي يتابع تقدّمي كل أسبوع.',
+        },
+        {
+            name: 'Youssef Amrani', detail: 'تحدي حرق العضلات', language: 'ar' as Lang, avatar: faces[1], consent: true, isPublished: true, at: 11,
+            quote: 'أحببت روح المنافسة في التحديات. رؤية ترتيبي يتحسّن كل يوم دفعتني إلى ألّا أفوّت أي تمرين.',
+        },
+        {
+            name: 'Daniel Okafor', detail: 'Member since September', language: 'en' as Lang, avatar: faces[2], consent: false, isPublished: false, at: 3,
+            quote: 'The workout videos are short and clear, which is exactly what I need before work.',
+        },
+    ];
+    const testimonialDocs = await Testimonial.insertMany(
+        testimonialSpec.map(({ at, ...t }, order) => ({ ...t, order, createdBy: id.admin, createdAt: ago(at, 2), updatedAt: ago(at, 2) })),
+    );
+
+    const article = (title: string) => articleDocs.find((a) => a.title === title)!;
+    await AuditLog.insertMany([
+        { actorId: id.sofia, action: 'article.published', targetType: 'article', targetId: article('A 20-minute session for busy days')._id, targetLabel: 'A 20-minute session for busy days', changes: { status: { from: 'draft', to: 'published' } }, createdAt: ago(5, 3) },
+        { actorId: id.karim, action: 'article.created', targetType: 'article', targetId: article('كيف تبدأ بالأوزان الحرة')._id, targetLabel: 'كيف تبدأ بالأوزان الحرة', createdAt: ago(2, 5) },
+        { actorId: id.admin, action: 'article.archived', targetType: 'article', targetId: article('Eat the rainbow: more vegetables in every meal')._id, targetLabel: 'Eat the rainbow: more vegetables in every meal', changes: { status: { from: 'published', to: 'archived' } }, createdAt: ago(20, 1) },
+        { actorId: id.admin, action: 'website.testimonial_published', targetType: 'testimonial', targetId: testimonialDocs[0]._id, targetLabel: testimonialDocs[0].name, changes: { isPublished: { from: false, to: true } }, createdAt: ago(25, 4) },
+    ]);
+
     /* Reminder job history: the server records real runs itself; these fill the last day */
 
     const runs: Array<{ job: 'water_reminders' | 'workout_reminders' | 'meal_reminders'; at: Date; ok: boolean; detail?: string; stats?: JobRunStats; error?: string }> = [];
@@ -1152,5 +1423,7 @@ export async function seedDemoData(ctx: DemoContext): Promise<Record<string, num
         jobRuns: runs.length,
         contactMessages: contactDocs.length,
         newsletterSubscribers: subscriberDocs.length,
+        articles: articleDocs.length,
+        testimonials: testimonialDocs.length,
     };
 }

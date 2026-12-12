@@ -14,6 +14,7 @@ import NewsletterSubscriber, {
 import Challenge from '@/infrastructure/database/models/challengeModel';
 import Meal from '@/infrastructure/database/models/mealModel';
 import Workout from '@/infrastructure/database/models/workoutModel';
+import Article from '@/infrastructure/database/models/articleModel';
 import AuditService from './AuditService';
 import { HttpError } from '../utils/httpError';
 import { ListQuery, ListResult, SortSpec, listResult, searchFilter } from '../utils/listQuery';
@@ -69,6 +70,7 @@ export interface LandingStats {
     workouts: number;
     meals: number;
     challenges: number;
+    articles: number;
 }
 
 export interface CsvFile {
@@ -192,12 +194,13 @@ export default class WebsiteService {
     /** Library sizes for the landing page. Cached for a few minutes: the page is public and busy. */
     async landingStats(): Promise<LandingStats> {
         if (this.statsCache && Date.now() - this.statsCache.at < STATS_TTL_MS) return this.statsCache.value;
-        const [workouts, meals, challenges] = await Promise.all([
+        const [workouts, meals, challenges, articles] = await Promise.all([
             Workout.countDocuments({}),
             Meal.countDocuments({}),
             Challenge.countDocuments({ isPublished: true }),
+            Article.countDocuments({ isPublished: true, archivedAt: null }),
         ]);
-        const value = { workouts, meals, challenges };
+        const value = { workouts, meals, challenges, articles };
         this.statsCache = { at: Date.now(), value };
         return value;
     }
