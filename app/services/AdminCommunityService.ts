@@ -142,7 +142,8 @@ export default class AdminCommunityService {
     async challengesWithPosts(): Promise<Array<ChallengeRef & { posts: number }>> {
         const grouped: Array<{ _id: Types.ObjectId; posts: number }> = await Post.aggregate([
             { $group: { _id: '$challengeId', posts: { $sum: 1 } } },
-            { $sort: { posts: -1 } },
+            // _id settles ties, so challenges with as many posts keep one order between calls.
+            { $sort: { posts: -1, _id: 1 } },
             { $limit: 200 },
         ]);
         const titles = await this.challenges(grouped.map((g) => g._id));
@@ -157,7 +158,9 @@ export default class AdminCommunityService {
         const open = view === 'open';
         const pipeline: PipelineStage[] = [
             { $match: open ? { status: 'open' } : { status: { $ne: 'open' } } },
-            { $sort: { createdAt: 1 } },
+            // Every sort here ends with _id, so ties keep one order: the notes inside a group, and
+            // the groups across pages (otherwise an item could show on two pages, or on none).
+            { $sort: { createdAt: 1, _id: 1 } },
             {
                 $group: {
                     _id: open
@@ -177,7 +180,7 @@ export default class AdminCommunityService {
                     resolvedBy: { $last: '$resolvedBy' },
                 },
             },
-            { $sort: open ? { reports: -1, firstAt: 1 } : { resolvedAt: -1, lastAt: -1 } },
+            { $sort: open ? { reports: -1, firstAt: 1, _id: 1 } : { resolvedAt: -1, lastAt: -1, _id: 1 } },
             { $facet: { rows: [{ $skip: q.skip }, { $limit: q.limit }], total: [{ $count: 'n' }] } },
         ];
         const [result] = await Report.aggregate(pipeline);
@@ -316,11 +319,19 @@ export default class AdminCommunityService {
 
     /* ── Reports ─────────────────────────────────────────────────────── */
 
-    /** The admin looked and keeps the item: its open reports close as dismissed. */
+    /**
+     * The admin looked and keeps the item: its open reports close as dismissed. Reports are looked up
+     * before the item, so open reports left on an item that no longer exists can still be cleared.
+     */
     async dismissReports(actor: Actor, targetType: ReportTarget, id: string): Promise<{ dismissed: number }> {
         const targetId = oid(id);
         const sample = await Report.findOne({ targetType, targetId, status: 'open' }).select('excerpt authorId').lean();
-        if (!sample) throw new HttpError(409, 'no_open_reports', 'There are no open reports on this item.');
+        if (!sample) {
+            // Nothing open: a missing item answers 404 like the other actions; an existing one, 409.
+            if (targetType === 'post') await this.findPost(id);
+            else await this.findComment(id);
+            throw new HttpError(409, 'no_open_reports', 'There are no open reports on this item.');
+        }
         const result = await Report.updateMany(
             { targetType, targetId, status: 'open' },
             { $set: { status: 'dismissed', resolvedBy: oid(actor._id), resolvedAt: new Date() } },
