@@ -6,6 +6,8 @@ import { ContentActor, PERSON_FIELDS, PersonView, assertCanEdit, canEdit, diff, 
 import { HttpError } from '../utils/httpError';
 import { ListQuery, ListResult, listResult, searchFilter } from '../utils/listQuery';
 import { FieldErrors, oneOf, sent, text, url } from '../utils/validate';
+import { slugify } from '../utils/slug';
+import { publicCoachSlugs } from './CoachProfileService';
 
 export type ArticleStatus = 'draft' | 'published' | 'archived';
 /** What an article still needs before it can be on the website. */
@@ -39,8 +41,11 @@ export interface ArticleDetail extends ArticleListItem {
     history: AuditEntryView[];
 }
 
-/** Who wrote it, as the website shows it: a coach by name, admins as the FitVibe team. */
-export type ArticleAuthor = { role: 'coach'; name: string; photo?: string } | { role: 'team' };
+/**
+ * Who wrote it, as the website shows it: a coach by name, admins as the FitVibe team.
+ * `slug` is the coach's page on the website, when their profile is on it.
+ */
+export type ArticleAuthor = { role: 'coach'; name: string; photo?: string; slug?: string } | { role: 'team' };
 
 export interface PublicArticleCard {
     slug: string;
@@ -77,18 +82,6 @@ const OPTIONAL = ['excerpt', 'body', 'coverImage'] as const;
 export function readingMinutes(body?: string): number {
     const words = (body ?? '').split(/\s+/).filter(Boolean).length;
     return Math.max(1, Math.ceil(words / WORDS_PER_MINUTE));
-}
-
-/** "Five warm-up moves!" → "five-warm-up-moves". Arabic letters are kept; accents and marks are dropped. */
-export function slugify(title: string): string {
-    return title
-        .normalize('NFKD')
-        .replace(/\p{M}/gu, '')
-        .toLowerCase()
-        .replace(/[^\p{L}\p{N}]+/gu, '-')
-        .replace(/^-+|-+$/g, '')
-        .slice(0, 70)
-        .replace(/-+$/, '');
 }
 
 /** The id's last characters keep two articles with the same title apart. */
@@ -132,13 +125,21 @@ function listItem(a: any): ArticleListItem {
     };
 }
 
-function author(ref: any): ArticleAuthor {
+/** Coach pages on the website, by user id. */
+type CoachPages = Map<string, string>;
+
+function author(ref: any, pages: CoachPages): ArticleAuthor {
     const person = personView(ref);
     if (!person || person.account_type !== 'coach') return { role: 'team' };
-    return { role: 'coach', name: person.name, ...(person.profile_image ? { photo: person.profile_image } : {}) };
+    const slug = pages.get(person._id);
+    return { role: 'coach', name: person.name, ...(person.profile_image ? { photo: person.profile_image } : {}), ...(slug ? { slug } : {}) };
 }
 
-function card(a: any): PublicArticleCard {
+/** Looks up the website pages of the coaches who wrote these articles. */
+const coachPages = (rows: any[]): Promise<CoachPages> =>
+    publicCoachSlugs(rows.filter((a) => a.createdBy?.account_type === 'coach').map((a) => String(a.createdBy._id)));
+
+function card(a: any, pages: CoachPages): PublicArticleCard {
     return {
         slug: a.slug,
         title: a.title,
@@ -148,7 +149,7 @@ function card(a: any): PublicArticleCard {
         language: a.language,
         readingMinutes: a.readingMinutes ?? 1,
         publishedAt: a.publishedAt ?? a.updatedAt,
-        author: author(a.createdBy),
+        author: author(a.createdBy, pages),
     };
 }
 
@@ -376,18 +377,31 @@ export default class ArticleService {
             Article.aggregate([{ $match: scope }, { $group: { _id: '$topic', n: { $sum: 1 } } }]),
         ]);
         await Article.populate(rows, { path: 'createdBy', select: PERSON_FIELDS });
+        const pages = await coachPages(rows);
         const topics = Object.fromEntries(ARTICLE_TOPICS.map((t) => [t, 0])) as Record<ArticleTopic, number>;
         for (const row of byTopic) if (row._id in topics) topics[row._id as ArticleTopic] = row.n;
-        return { ...listResult(rows.map(card), total, q), topics };
+        return { ...listResult(rows.map((a) => card(a, pages)), total, q), topics };
+    }
+
+    /** A coach's published articles, newest first, for their page on the website. */
+    async publicByAuthor(userId: Types.ObjectId | string, limit = 6): Promise<PublicArticleCard[]> {
+        const rows = await Article.find({ ...LIVE, createdBy: userId })
+            .select('-body')
+            .sort({ publishedAt: -1, _id: -1 })
+            .limit(limit)
+            .populate('createdBy', PERSON_FIELDS)
+            .lean();
+        const pages = await coachPages(rows);
+        return rows.map((a) => card(a, pages));
     }
 
     /** One published article and up to three more on the same topic. */
     async publicGet(slug: string): Promise<PublicArticle> {
         const a: any = await Article.findOne({ slug: String(slug).slice(0, 200), ...LIVE }).populate('createdBy', PERSON_FIELDS).lean();
         if (!a) throw new HttpError(404, 'not_found', NOT_FOUND);
-        const more = await this.publicList({ skip: 0, limit: 4 }, { topic: a.topic, prefer: a.language });
+        const [more, pages] = await Promise.all([this.publicList({ skip: 0, limit: 4 }, { topic: a.topic, prefer: a.language }), coachPages([a])]);
         return {
-            ...card(a),
+            ...card(a, pages),
             body: a.body ?? '',
             related: more.items.filter((item) => item.slug !== a.slug).slice(0, 3),
         };

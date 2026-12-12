@@ -65,9 +65,21 @@ export type AuditAction =
     | 'website.testimonial_published'
     | 'website.testimonial_unpublished'
     | 'website.testimonial_deleted'
-    | 'website.testimonials_reordered';
+    | 'website.testimonials_reordered'
+    | 'coach_profile.updated'
+    | 'coach_profile.published'
+    | 'coach_profile.unpublished'
+    | 'website.coach_hidden'
+    | 'website.coach_shown'
+    | 'website.coaches_reordered'
+    | 'website.partner_created'
+    | 'website.partner_updated'
+    | 'website.partner_published'
+    | 'website.partner_unpublished'
+    | 'website.partner_deleted'
+    | 'website.partners_reordered';
 
-export const AUDIT_TARGETS = ['user', 'file', 'challenge', 'workout', 'meal', 'training_plan', 'meal_plan', 'post', 'comment', 'broadcast', 'contact_message', 'subscriber', 'article', 'testimonial'] as const;
+export const AUDIT_TARGETS = ['user', 'file', 'challenge', 'workout', 'meal', 'training_plan', 'meal_plan', 'post', 'comment', 'broadcast', 'contact_message', 'subscriber', 'article', 'testimonial', 'coach_profile', 'partner'] as const;
 export type AuditTarget = (typeof AUDIT_TARGETS)[number];
 
 export interface AuditLogEntity {

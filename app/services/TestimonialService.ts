@@ -3,6 +3,7 @@ import Testimonial from '@/infrastructure/database/models/testimonialModel';
 import { SITE_LANGUAGES, SiteLanguage } from '@/infrastructure/database/models/contactMessageModel';
 import AuditService from './AuditService';
 import { diff } from './contentAccess';
+import { newOrder } from './ordering';
 import { HttpError } from '../utils/httpError';
 import { FieldErrors, bool, oneOf, sent, text, url } from '../utils/validate';
 
@@ -138,11 +139,7 @@ export default class TestimonialService {
     /** `ids` is every testimonial, in the order the website should show them. */
     async reorder(actor: Actor, ids: unknown): Promise<{ items: TestimonialRow[]; published: number }> {
         const all = await Testimonial.find({}).select('_id').lean();
-        const known = new Set(all.map((t) => String(t._id)));
-        const list = Array.isArray(ids) ? ids.map(String) : [];
-        if (list.length !== known.size || new Set(list).size !== list.length || list.some((id) => !known.has(id))) {
-            throw new HttpError(409, 'stale_order', 'The list changed while you were ordering it. Reload and try again.');
-        }
+        const list = newOrder(all.map((t) => String(t._id)), ids);
         await Testimonial.bulkWrite(list.map((id, order) => ({ updateOne: { filter: { _id: new Types.ObjectId(id) }, update: { $set: { order } } } })));
         await this.audit.record({ actorId: actor._id, action: 'website.testimonials_reordered', targetType: 'testimonial', targetLabel: `${list.length}` });
         return this.list();

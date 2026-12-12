@@ -10,6 +10,7 @@ import adminRouter from "./adminRouter";
 import uploadRouter from "./uploadRouter";
 import contentRouter from "./contentRouter";
 import websiteRouter from "./websiteRouter";
+import coachRouter from "./coachRouter";
 
 const router = Router();
 
@@ -27,6 +28,7 @@ router.use("/subscriptions", subscriptionRouter);
 router.use("/admin", adminRouter);
 router.use("/uploads", uploadRouter);
 router.use("/content", contentRouter);
+router.use("/coach", coachRouter);
 router.use(websiteRouter);
 
 export default router;

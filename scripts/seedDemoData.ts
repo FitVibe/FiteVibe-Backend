@@ -3,7 +3,8 @@
  * their settings, streaks, water, plan check-ins, challenge progress, community posts with
  * comments, reactions and reports, notifications, subscriptions and payment events,
  * admin messages, the admin audit trail, reminder job history, website contact messages
- * and newsletter subscribers, and blog articles and testimonials for the website.
+ * and newsletter subscribers, and for the website: blog articles, testimonials, coach
+ * profiles and partner logos.
  *
  * Every demo account uses an @demo.fitvibe.local email. removeDemoData() deletes those
  * accounts and everything tied to them, so the seed can run again without duplicates
@@ -37,6 +38,8 @@ import ContactMessage from '../infrastructure/database/models/contactMessageMode
 import NewsletterSubscriber from '../infrastructure/database/models/newsletterSubscriberModel';
 import Article from '../infrastructure/database/models/articleModel';
 import Testimonial from '../infrastructure/database/models/testimonialModel';
+import CoachProfile from '../infrastructure/database/models/coachProfileModel';
+import Partner from '../infrastructure/database/models/partnerModel';
 import { getObjectUrl, uploadFile } from '../infrastructure/minio/minioClient';
 
 export const DEMO_EMAIL_DOMAIN = 'demo.fitvibe.local';
@@ -89,6 +92,8 @@ export async function removeDemoData(): Promise<number> {
         Meal.deleteMany({ createdBy: mine }),
         Article.deleteMany({ createdBy: mine }),
         Testimonial.deleteMany({ createdBy: mine }),
+        CoachProfile.deleteMany({ userId: mine }),
+        Partner.deleteMany({ createdBy: mine }),
     ]);
     await Post.deleteMany({ _id: { $in: postIds } });
     await User.deleteMany({ _id: mine });
@@ -168,30 +173,34 @@ const PEOPLE: Person[] = [
     { key: 'sofia', username: 'sofia.marin', first: 'Sofia', last: 'Marin', gender: 'Female', age: 29, city: 'Lyon', country: 'France', type: 'coach', approval: 'approved', lang: 'en', joined: 75 },
     { key: 'omar', username: 'omar.saidi', first: 'Omar', last: 'Saidi', gender: 'Male', age: 31, city: 'Oran', country: 'Algeria', type: 'coach', approval: 'pending', lang: 'ar', joined: 2 },
     { key: 'hana', username: 'hana.yousef', first: 'Hana', last: 'Yousef', gender: 'Female', age: 27, city: 'Beirut', country: 'Lebanon', type: 'coach', approval: 'rejected', lang: 'en', joined: 12 },
+    { key: 'yacine', username: 'yacine.brahimi', first: 'Yacine', last: 'Brahimi', gender: 'Male', age: 38, city: 'Oran', country: 'Algeria', type: 'coach', approval: 'approved', lang: 'ar', joined: 90 },
+    { key: 'rayan', username: 'rayan.chaouch', first: 'Rayan', last: 'Chaouch', gender: 'Male', age: 32, city: 'Tunis', country: 'Tunisia', type: 'coach', approval: 'approved', lang: 'ar', joined: 60 },
+    { key: 'malik', username: 'malik.durand', first: 'Malik', last: 'Durand', gender: 'Male', age: 36, city: 'Marseille', country: 'France', type: 'coach', approval: 'approved', lang: 'en', joined: 45 },
+    { key: 'nassim', username: 'nassim.ferhat', first: 'Nassim', last: 'Ferhat', gender: 'Male', age: 58, city: 'Annaba', country: 'Algeria', type: 'coach', approval: 'approved', lang: 'ar', joined: 30 },
 
     { key: 'amira', username: 'amira.khelifi', first: 'Amira', last: 'Khelifi', gender: 'Female', age: 26, city: 'Algiers', country: 'Algeria', type: 'client', lang: 'ar', joined: 70, coach: 'karim',
         client: { weight: 64, height: 166, fats: '24%', goal: 'Weight loss', weightGoal: 58 }, water: [2.5, 250, 90], streak: [12, 0] },
-    { key: 'youssef', username: 'youssef.amrani', first: 'Youssef', last: 'Amrani', gender: 'Male', age: 31, city: 'Casablanca', country: 'Morocco', type: 'client', lang: 'ar', joined: 40,
+    { key: 'youssef', username: 'youssef.amrani', first: 'Youssef', last: 'Amrani', gender: 'Male', age: 31, city: 'Casablanca', country: 'Morocco', type: 'client', lang: 'ar', joined: 40, coach: 'karim',
         client: { weight: 82, height: 178, fats: '18%', goal: 'Gain muscle mass', weightGoal: 86 }, water: [3, 300, 60], streak: [5, 0] },
     { key: 'lucas', username: 'lucas.moreau', first: 'Lucas', last: 'Moreau', gender: 'Male', age: 35, city: 'Montreal', country: 'Canada', type: 'client', lang: 'en', joined: 95, coach: 'karim',
         client: { weight: 90, height: 183, fats: '22%', goal: 'Weight loss', weightGoal: 82 }, streak: [30, 1] },
-    { key: 'nour', username: 'nour.haddad', first: 'Nour', last: 'Haddad', gender: 'Female', age: 23, city: 'Tunis', country: 'Tunisia', type: 'client', lang: 'ar', joined: 21,
+    { key: 'nour', username: 'nour.haddad', first: 'Nour', last: 'Haddad', gender: 'Female', age: 23, city: 'Tunis', country: 'Tunisia', type: 'client', lang: 'ar', joined: 21, coach: 'yacine',
         client: { weight: 58, height: 162, fats: '21%', goal: 'Increase physical fitness', weightGoal: 58 }, water: [2, 250, 120], streak: [3, 0] },
     { key: 'emma', username: 'emma.laurent', first: 'Emma', last: 'Laurent', gender: 'Female', age: 28, city: 'Paris', country: 'France', type: 'client', lang: 'en', joined: 55, coach: 'sofia',
         client: { weight: 61, height: 170, fats: '23%', goal: 'Increase physical fitness', weightGoal: 60 }, water: [2, 250, 60], streak: [1, 0] },
-    { key: 'ines', username: 'ines.ferreira', first: 'Ines', last: 'Ferreira', gender: 'Female', age: 38, city: 'Lisbon', country: 'Portugal', type: 'client', lang: 'en', joined: 4,
+    { key: 'ines', username: 'ines.ferreira', first: 'Ines', last: 'Ferreira', gender: 'Female', age: 38, city: 'Lisbon', country: 'Portugal', type: 'client', lang: 'en', joined: 4, coach: 'sofia',
         client: { weight: 70, height: 168, fats: '28%', goal: 'Weight loss', weightGoal: 63 }, streak: [4, 0] },
-    { key: 'daniel', username: 'daniel.okafor', first: 'Daniel', last: 'Okafor', gender: 'Male', age: 29, city: 'Lagos', country: 'Nigeria', type: 'client', lang: 'en', joined: 85,
+    { key: 'daniel', username: 'daniel.okafor', first: 'Daniel', last: 'Okafor', gender: 'Male', age: 29, city: 'Lagos', country: 'Nigeria', type: 'client', lang: 'en', joined: 85, coach: 'yacine',
         client: { weight: 77, height: 181, fats: '16%', goal: 'Gain muscle mass', weightGoal: 80 }, streak: [1, 9] },
-    { key: 'sara', username: 'sara.mansouri', first: 'Sara', last: 'Mansouri', gender: 'Female', age: 33, city: 'Rabat', country: 'Morocco', type: 'client', lang: 'ar', joined: 6,
+    { key: 'sara', username: 'sara.mansouri', first: 'Sara', last: 'Mansouri', gender: 'Female', age: 33, city: 'Rabat', country: 'Morocco', type: 'client', lang: 'ar', joined: 6, coach: 'rayan',
         client: { weight: 68, height: 164, fats: '27%', goal: 'Weight loss', weightGoal: 62 }, streak: [2, 0] },
-    { key: 'adam', username: 'adam.kaci', first: 'Adam', last: 'Kaci', gender: 'Male', age: 24, city: 'Constantine', country: 'Algeria', type: 'client', lang: 'ar', joined: 14,
+    { key: 'adam', username: 'adam.kaci', first: 'Adam', last: 'Kaci', gender: 'Male', age: 24, city: 'Constantine', country: 'Algeria', type: 'client', lang: 'ar', joined: 14, coach: 'karim',
         client: { weight: 70, height: 175, fats: '15%', goal: 'Gain muscle mass', weightGoal: 75 }, water: [2.5, 500, 120], streak: [7, 0] },
-    { key: 'maya', username: 'maya.chen', first: 'Maya', last: 'Chen', gender: 'Female', age: 30, city: 'Toronto', country: 'Canada', type: 'client', lang: 'en', joined: 33,
+    { key: 'maya', username: 'maya.chen', first: 'Maya', last: 'Chen', gender: 'Female', age: 30, city: 'Toronto', country: 'Canada', type: 'client', lang: 'en', joined: 33, coach: 'sofia',
         client: { weight: 55, height: 160, fats: '22%', goal: 'Increase physical fitness', weightGoal: 55 }, streak: [2, 1] },
-    { key: 'rami', username: 'rami.saleh', first: 'Rami', last: 'Saleh', gender: 'Male', age: 27, city: 'Amman', country: 'Jordan', type: 'client', lang: 'ar', joined: 18, suspended: true,
+    { key: 'rami', username: 'rami.saleh', first: 'Rami', last: 'Saleh', gender: 'Male', age: 27, city: 'Amman', country: 'Jordan', type: 'client', lang: 'ar', joined: 18, coach: 'yacine', suspended: true,
         client: { weight: 74, height: 177, fats: '19%', goal: 'Increase physical fitness', weightGoal: 74 } },
-    { key: 'walid', username: 'walid.bouzid', first: 'Walid', last: 'Bouzid', gender: 'Male', age: 41, city: 'Sfax', country: 'Tunisia', type: 'client', lang: 'ar', joined: 15,
+    { key: 'walid', username: 'walid.bouzid', first: 'Walid', last: 'Bouzid', gender: 'Male', age: 41, city: 'Sfax', country: 'Tunisia', type: 'client', lang: 'ar', joined: 15, coach: 'karim',
         client: { weight: 95, height: 176, fats: '30%', goal: 'Weight loss', weightGoal: 85 }, streak: [1, 3] },
 ];
 
@@ -1102,7 +1111,7 @@ export async function seedDemoData(ctx: DemoContext): Promise<Record<string, num
     const demoImage = async (name: string): Promise<string> => {
         const key = `demo/${name}`;
         try {
-            return await uploadFile(key, fs.readFileSync(path.join(demoMediaDir, name)), 'image/jpeg');
+            return await uploadFile(key, fs.readFileSync(path.join(demoMediaDir, name)), name.endsWith('.png') ? 'image/png' : 'image/jpeg');
         } catch {
             return getObjectUrl(key);
         }
@@ -1352,12 +1361,140 @@ Small changes add up. Pick one habit this week and add another next week.`,
         testimonialSpec.map(({ at, ...t }, order) => ({ ...t, order, createdBy: id.admin, createdAt: ago(at, 2), updatedAt: ago(at, 2) })),
     );
 
+    /* Coach profiles on the website: five live (one taken off by an admin), one still a draft */
+
+    const coachPhoto = Object.fromEntries(
+        await Promise.all(['karim', 'yacine', 'rayan', 'malik', 'nassim'].map(async (k) => [k, await demoImage(`coach-${k}.jpg`)] as const)),
+    ) as Record<string, string>;
+    // Their account photo too, so their articles and challenges show their face.
+    await Promise.all(Object.entries(coachPhoto).map(([k, photo]) => User.updateOne({ _id: id[k] }, { $set: { profile_image: photo } })));
+
+    interface ProfileSpec {
+        who: string;
+        speciality: 'training' | 'nutrition' | 'both';
+        years?: number;
+        headline: { en?: string; ar?: string };
+        bio: { en?: string; ar?: string };
+        socials?: Record<string, string>;
+        /** Days since it went live; none for a draft. */
+        live?: number;
+        hidden?: number;
+    }
+    const profileSpec: ProfileSpec[] = [
+        {
+            who: 'karim', speciality: 'training', years: 9, live: 60,
+            headline: { en: 'Strength coach for beginners and returners', ar: 'مدرب قوة للمبتدئين والعائدين إلى التمرين' },
+            bio: {
+                en: 'I have coached strength training in Algiers for nine years, mostly people who had never lifted before or were coming back after a long break. My plans start light and build week by week, so you learn each movement before you load it.\n\nI run the Muscle Burn challenge on FitVibe. Expect short, focused sessions and honest feedback on your form.',
+                ar: 'أدرّب على تمارين القوة في الجزائر العاصمة منذ تسع سنوات، وأغلب من أدرّبهم لم يرفعوا الأوزان من قبل أو يعودون بعد انقطاع طويل. تبدأ خططي بأوزان خفيفة وتتدرّج أسبوعًا بعد أسبوع، حتى تتقن كل حركة قبل أن تزيد الحمل.\n\nأشرف على تحدي حرق العضلات في FitVibe. انتظر حصصًا قصيرة ومركّزة وملاحظات صريحة على أدائك.',
+            },
+            socials: { instagram: 'https://www.instagram.com/', youtube: 'https://www.youtube.com/' },
+        },
+        {
+            who: 'yacine', speciality: 'training', years: 14, live: 52,
+            headline: { en: 'Calisthenics and bodyweight training', ar: 'الكاليستنكس وتمارين وزن الجسم' },
+            bio: {
+                en: 'A pull-up bar and a bit of floor space are all you need. I teach calisthenics from the first assisted pull-up to the muscle-up, with plans you can follow in a park, a living room or a hotel room.',
+                ar: 'كل ما تحتاجه هو عقلة ومساحة صغيرة على الأرض. أعلّم الكاليستنكس من أول عقلة بمساعدة حتى حركة الصعود الكامل، بخطط يمكنك اتباعها في الحديقة أو في غرفة الجلوس أو في الفندق.',
+            },
+            socials: { instagram: 'https://www.instagram.com/', tiktok: 'https://www.tiktok.com/' },
+        },
+        {
+            who: 'rayan', speciality: 'nutrition', years: 7, live: 40,
+            headline: { en: 'Sports nutritionist', ar: 'أخصائي تغذية رياضية' },
+            bio: {
+                en: 'I help members eat for the training they do: enough protein, carbohydrates around the sessions, and meals they actually like. No banned foods, just plates that fit your week and your budget.',
+                ar: 'أساعد الأعضاء على أن يأكلوا بما يناسب تمارينهم: بروتين كافٍ، وكربوهيدرات حول الحصص، ووجبات يحبونها فعلًا. لا أطعمة ممنوعة، بل أطباق تناسب أسبوعك وميزانيتك.',
+            },
+            socials: { instagram: 'https://www.instagram.com/', facebook: 'https://www.facebook.com/' },
+        },
+        {
+            // English only: Arabic visitors see the English text, marked as such.
+            who: 'malik', speciality: 'both', years: 11, live: 21,
+            headline: { en: 'Training and nutrition for busy people' },
+            bio: {
+                en: 'Three 30-minute sessions a week and a simple way of eating: that is where most of my members start. I combine training and nutrition plans so they work together, and adjust them as your weeks change.',
+            },
+            socials: { website: 'https://example.com/' },
+        },
+        {
+            who: 'nassim', speciality: 'training', years: 30, live: 25, hidden: 4,
+            headline: { en: 'Mobility and strength after 50', ar: 'الحركة والقوة بعد الخمسين' },
+            bio: {
+                en: 'Thirty years of coaching taught me that it is never too late to get stronger. My sessions focus on mobility, balance and steady strength, at a pace your joints will thank you for.',
+                ar: 'علّمتني ثلاثون سنة من التدريب أنه لا يفوت الأوان أبدًا لتصبح أقوى. تركّز حصصي على الحركة والتوازن والقوة الثابتة، بوتيرة تريح مفاصلك.',
+            },
+        },
+        {
+            // A draft: everything but the photo.
+            who: 'sofia', speciality: 'nutrition', years: 5,
+            headline: { en: 'Nutrition coach for everyday eating' },
+            bio: {
+                en: 'Healthy eating should fit into a normal week. I build meal plans around food you already know, with simple swaps and a weekly shopping list, so you never have to cook twice a day.',
+            },
+        },
+    ];
+    const coachName = (k: string) => {
+        const p = PEOPLE.find((x) => x.key === k)!;
+        return `${p.first} ${p.last}`;
+    };
+    const profileDocs = await CoachProfile.insertMany(
+        profileSpec.map((c, order) => {
+            const _id = new Types.ObjectId();
+            return {
+                _id,
+                userId: id[c.who],
+                slug: slug(coachName(c.who), _id),
+                speciality: c.speciality,
+                headline: c.headline,
+                bio: c.bio,
+                ...(c.years !== undefined ? { experienceYears: c.years } : {}),
+                ...(coachPhoto[c.who] ? { photo: coachPhoto[c.who] } : {}),
+                ...(c.socials ? { socials: c.socials } : {}),
+                isPublished: c.live !== undefined,
+                ...(c.live !== undefined ? { publishedAt: ago(c.live, 2) } : {}),
+                ...(c.hidden !== undefined ? { hiddenAt: ago(c.hidden, 1), hiddenBy: id.admin } : {}),
+                order,
+                createdAt: ago(c.live ?? 1, 6),
+                updatedAt: ago(Math.min(c.live ?? 1, 3), 2),
+            };
+        }),
+    );
+
+    /* Partner logos: four on the website, one waiting */
+
+    const partnerSpec = [
+        { name: 'IronLeaf Gym & Studio', file: 'partner-ironleaf.png', url: 'https://example.com/', isPublished: true, at: 80 },
+        { name: 'Oasis Juice Bar', file: 'partner-oasis.png', isPublished: true, at: 70 },
+        { name: 'Kinetic Physio Clinic', file: 'partner-kinetic.png', isPublished: true, at: 55 },
+        { name: 'Summit Sportswear', file: 'partner-summit.png', isPublished: true, at: 30 },
+        { name: 'Northline Bikes', file: 'partner-northline.png', isPublished: false, at: 2 },
+    ];
+    const partnerDocs = await Partner.insertMany(
+        await Promise.all(
+            partnerSpec.map(async ({ file, at, ...p }, order) => ({
+                ...p,
+                logo: await demoImage(file),
+                order,
+                createdBy: id.admin,
+                createdAt: ago(at, 3),
+                updatedAt: ago(at, 3),
+            })),
+        ),
+    );
+    const profileOf = (k: string) => profileDocs.find((p) => String(p.userId) === String(id[k]))!;
+
     const article = (title: string) => articleDocs.find((a) => a.title === title)!;
     await AuditLog.insertMany([
         { actorId: id.sofia, action: 'article.published', targetType: 'article', targetId: article('A 20-minute session for busy days')._id, targetLabel: 'A 20-minute session for busy days', changes: { status: { from: 'draft', to: 'published' } }, createdAt: ago(5, 3) },
         { actorId: id.karim, action: 'article.created', targetType: 'article', targetId: article('كيف تبدأ بالأوزان الحرة')._id, targetLabel: 'كيف تبدأ بالأوزان الحرة', createdAt: ago(2, 5) },
         { actorId: id.admin, action: 'article.archived', targetType: 'article', targetId: article('Eat the rainbow: more vegetables in every meal')._id, targetLabel: 'Eat the rainbow: more vegetables in every meal', changes: { status: { from: 'published', to: 'archived' } }, createdAt: ago(20, 1) },
         { actorId: id.admin, action: 'website.testimonial_published', targetType: 'testimonial', targetId: testimonialDocs[0]._id, targetLabel: testimonialDocs[0].name, changes: { isPublished: { from: false, to: true } }, createdAt: ago(25, 4) },
+        { actorId: id.karim, action: 'coach_profile.published', targetType: 'coach_profile', targetId: profileOf('karim')._id, targetLabel: coachName('karim'), changes: { isPublished: { from: false, to: true } }, createdAt: ago(60, 2) },
+        { actorId: id.malik, action: 'coach_profile.published', targetType: 'coach_profile', targetId: profileOf('malik')._id, targetLabel: coachName('malik'), changes: { isPublished: { from: false, to: true } }, createdAt: ago(21, 2) },
+        { actorId: id.admin, action: 'website.coach_hidden', targetType: 'coach_profile', targetId: profileOf('nassim')._id, targetLabel: coachName('nassim'), createdAt: ago(4, 1) },
+        { actorId: id.sofia, action: 'coach_profile.updated', targetType: 'coach_profile', targetId: profileOf('sofia')._id, targetLabel: coachName('sofia'), createdAt: ago(1, 2) },
+        { actorId: id.admin, action: 'website.partner_created', targetType: 'partner', targetId: partnerDocs[4]._id, targetLabel: partnerDocs[4].name, changes: { isPublished: { from: null, to: false } }, createdAt: ago(2, 3) },
     ]);
 
     /* Reminder job history: the server records real runs itself; these fill the last day */
@@ -1425,5 +1562,7 @@ Small changes add up. Pick one habit this week and add another next week.`,
         newsletterSubscribers: subscriberDocs.length,
         articles: articleDocs.length,
         testimonials: testimonialDocs.length,
+        coachProfiles: profileDocs.length,
+        partners: partnerDocs.length,
     };
 }

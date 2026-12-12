@@ -1,6 +1,6 @@
 # Demo photo credits
 
-Used only by `scripts/seedDemoData.ts` for demo articles and testimonials. All photos are from
+Used only by `scripts/seedDemoData.ts` for demo articles, testimonials and coach profiles. All photos are from
 Unsplash under the free Unsplash License (https://unsplash.com/license), resized for the seed.
 
 | File | Photographer | Source |
@@ -16,3 +16,10 @@ Unsplash under the free Unsplash License (https://unsplash.com/license), resized
 | `testimonial-1.jpg` | Jack Finnigan | https://unsplash.com/photos/grayscale-photography-of-man-smiling-rriAI0nhcbc |
 | `testimonial-2.jpg` | Joseph Gonzalez | https://unsplash.com/photos/man-wearing-white-v-neck-shirt-iFgRcqHznqg |
 | `testimonial-3.jpg` | Samuel Girven | https://unsplash.com/photos/a-man-in-a-black-tank-top-posing-for-a-picture-Ppua0I4VjqE |
+| `coach-yacine.jpg` | Edgar Chaparro | https://unsplash.com/photos/grayscale-photo-of-man-working-out-sHfo3WOgGTU |
+| `coach-karim.jpg` | Nathan Dumlao | https://unsplash.com/photos/man-in-black-crew-neck-t-shirt-and-gray-pants-sitting-on-black-and-red-bench-NXMZxygMw8o |
+| `coach-rayan.jpg` | This Supplement Sucks | https://unsplash.com/photos/a-man-standing-at-a-kitchen-counter-with-a-drink-in-his-hand-KY-plcpPB9A |
+| `coach-malik.jpg` | Christian Buehner | https://unsplash.com/photos/smiling-man-with-glasses-and-beard-portrait-DItYlc26zVI |
+| `coach-nassim.jpg` | Malcolm Broström | https://unsplash.com/photos/a-man-with-a-beard-and-glasses-on-a-dark-background-qlZHomxX7pk |
+
+The partner logos (`partner-*.png`) are drawn for the demo and belong to no real company.

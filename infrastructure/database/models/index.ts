@@ -20,6 +20,8 @@ import ContactMessage from './contactMessageModel';
 import NewsletterSubscriber from './newsletterSubscriberModel';
 import Article from './articleModel';
 import Testimonial from './testimonialModel';
+import CoachProfile from './coachProfileModel';
+import Partner from './partnerModel';
 
 export {
     User,
@@ -47,4 +49,6 @@ export {
     NewsletterSubscriber,
     Article,
     Testimonial,
+    CoachProfile,
+    Partner,
 };

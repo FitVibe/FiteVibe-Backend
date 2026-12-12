@@ -2,30 +2,24 @@ import { Request, Response } from 'express';
 import AdminStatsService from '../services/AdminStatsService';
 import ArticleService from '../services/ArticleService';
 import TestimonialService from '../services/TestimonialService';
+import CoachProfileService from '../services/CoachProfileService';
+import PartnerService from '../services/PartnerService';
 import WebsiteService, { CsvFile, MESSAGE_SORTS, SUBSCRIBER_SORTS } from '../services/WebsiteService';
 import { sendError } from '../utils/httpError';
 import { parseListQuery } from '../utils/listQuery';
 import { idParam } from '../utils/validate';
+import { routeFor } from './route';
 
 const NO_MESSAGE = 'This message does not exist.';
 const NO_SUBSCRIBER = 'This subscriber does not exist.';
 const NO_TESTIMONIAL = 'This testimonial does not exist.';
+const NO_COACH = 'This coach profile does not exist.';
+const NO_PARTNER = 'This partner does not exist.';
 const str = (v: unknown) => (typeof v === 'string' ? v : undefined);
 /** Public lists are small pages: the landing page asks for a few, the blog for a page at a time. */
 const PUBLIC_PAGE = { sorts: { newest: {} }, defaultSort: 'newest', maxLimit: 24 };
 
-type Handler = (req: Request, res: Response) => Promise<unknown>;
-
-/** Runs a handler and answers { status: 'success', data }, or the API's error shape. */
-const route = (context: string, fn: Handler, opts: { created?: boolean; cache?: number } = {}) => async (req: Request, res: Response) => {
-    try {
-        const data = await fn(req, res);
-        if (opts.cache) res.setHeader('Cache-Control', `public, max-age=${opts.cache}`);
-        res.status(opts.created ? 201 : 200).json({ status: 'success', data: data ?? { deleted: true } });
-    } catch (error) {
-        sendError(res, error, `WebsiteController.${context}`);
-    }
-};
+const route = routeFor('WebsiteController');
 
 function sendCsv(res: Response, file: CsvFile) {
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
@@ -46,6 +40,8 @@ export default class WebsiteController {
         private readonly stats: AdminStatsService,
         private readonly articles: ArticleService,
         private readonly testimonials: TestimonialService,
+        private readonly coaches: CoachProfileService,
+        private readonly partners: PartnerService,
     ) {}
 
     /* ── Public ─────────────────────────────────────────────────────── */
@@ -95,7 +91,26 @@ export default class WebsiteController {
     /** GET /api/site/testimonials */
     testimonialList = route('testimonialList', () => this.testimonials.publicList(), { cache: 60 });
 
+    /** GET /api/site/coaches */
+    coachList = route('coachList', () => this.coaches.publicList(), { cache: 60 });
+
+    /** GET /api/site/coaches/:slug */
+    coach = route('coach', (req) => this.coaches.publicGet(String(req.params.slug ?? '')), { cache: 60 });
+
+    /** GET /api/site/partners */
+    partnerList = route('partnerList', () => this.partners.publicList(), { cache: 60 });
+
     /* ── Admin ──────────────────────────────────────────────────────── */
+
+    adminCoaches = route('adminCoaches', () => this.coaches.adminList());
+    setCoachHidden = route('setCoachHidden', (req) => this.coaches.setHidden(req.user as any, idParam(req, NO_COACH), req.body?.hidden));
+    reorderCoaches = route('reorderCoaches', (req) => this.coaches.reorder(req.user as any, req.body?.ids));
+
+    adminPartners = route('adminPartners', () => this.partners.list());
+    createPartner = route('createPartner', (req) => this.partners.create(req.user as any, req.body), { created: true });
+    updatePartner = route('updatePartner', (req) => this.partners.update(req.user as any, idParam(req, NO_PARTNER), req.body));
+    reorderPartners = route('reorderPartners', (req) => this.partners.reorder(req.user as any, req.body?.ids));
+    deletePartner = route('deletePartner', (req) => this.partners.remove(req.user as any, idParam(req, NO_PARTNER)));
 
     adminTestimonials = route('adminTestimonials', () => this.testimonials.list());
     createTestimonial = route('createTestimonial', (req) => this.testimonials.create(req.user as any, req.body), { created: true });
