@@ -1,9 +1,10 @@
-import { Request, Response } from 'express';
 import BroadcastService from '../services/BroadcastService';
 import ReminderHealthService from '../services/ReminderHealthService';
-import { sendError } from '../utils/httpError';
 import { parseListQuery } from '../utils/listQuery';
 import { idParam } from '../utils/validate';
+import { routeFor } from './route';
+
+const route = routeFor('AdminNotificationController');
 
 /**
  * /api/admin/notifications: messages admins send to members, and the health of the automatic
@@ -16,44 +17,16 @@ export default class AdminNotificationController {
     ) {}
 
     /** POST, so the audience travels in the same shape as when sending. */
-    audience = async (req: Request, res: Response) => {
-        try {
-            res.json({ status: 'success', data: await this.broadcasts.audience(req.body ?? {}) });
-        } catch (error) {
-            sendError(res, error, 'AdminNotificationController.audience');
-        }
-    };
+    audience = route('audience', (req) => this.broadcasts.audience(req.body ?? {}));
 
-    broadcast = async (req: Request, res: Response) => {
-        try {
-            res.status(202).json({ status: 'success', data: await this.broadcasts.send(req.user as any, req.body ?? {}) });
-        } catch (error) {
-            sendError(res, error, 'AdminNotificationController.broadcast');
-        }
-    };
+    /** 202: the message is saved and goes out in the background. */
+    broadcast = route('broadcast', (req) => this.broadcasts.send(req.user as any, req.body ?? {}), { status: 202 });
 
-    history = async (req: Request, res: Response) => {
-        try {
-            const q = parseListQuery(req.query, { sorts: { newest: { createdAt: -1 } }, defaultSort: 'newest' });
-            res.json({ status: 'success', data: await this.broadcasts.list(q) });
-        } catch (error) {
-            sendError(res, error, 'AdminNotificationController.history');
-        }
-    };
+    history = route('history', (req) =>
+        this.broadcasts.list(parseListQuery(req.query, { sorts: { newest: { createdAt: -1 } }, defaultSort: 'newest' })),
+    );
 
-    getBroadcast = async (req: Request, res: Response) => {
-        try {
-            res.json({ status: 'success', data: await this.broadcasts.get(idParam(req, 'This message does not exist.')) });
-        } catch (error) {
-            sendError(res, error, 'AdminNotificationController.getBroadcast');
-        }
-    };
+    getBroadcast = route('getBroadcast', (req) => this.broadcasts.get(idParam(req, 'This message does not exist.')));
 
-    reminderHealth = async (_req: Request, res: Response) => {
-        try {
-            res.json({ status: 'success', data: await this.reminders.list() });
-        } catch (error) {
-            sendError(res, error, 'AdminNotificationController.reminderHealth');
-        }
-    };
+    reminderHealth = route('reminderHealth', () => this.reminders.list());
 }

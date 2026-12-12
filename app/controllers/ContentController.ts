@@ -1,11 +1,10 @@
-import { Request, Response } from 'express';
 import ContentChallengeService from '../services/ContentChallengeService';
 import LibraryService from '../services/LibraryService';
 import DailyPlanService from '../services/DailyPlanService';
 import ArticleService from '../services/ArticleService';
-import { sendError } from '../utils/httpError';
 import { parseListQuery } from '../utils/listQuery';
 import { idParam } from '../utils/validate';
+import { routeFor } from './route';
 
 const CHALLENGE_SORTS = {
     newest: { createdAt: -1 as const },
@@ -29,17 +28,9 @@ const ARTICLE_SORTS = {
 };
 const NO_ARTICLE = 'This article does not exist.';
 
-type Handler = (req: Request, res: Response) => Promise<unknown>;
+const CREATED = { status: 201 } as const;
 
-/** Wraps a handler so every error becomes the API's { status, code, message } shape. */
-const route = (context: string, fn: Handler, created = false) => async (req: Request, res: Response) => {
-    try {
-        const data = await fn(req, res);
-        res.status(created ? 201 : 200).json({ status: 'success', data: data ?? { deleted: true } });
-    } catch (error) {
-        sendError(res, error, `ContentController.${context}`);
-    }
-};
+const route = routeFor('ContentController');
 
 const str = (v: unknown) => (typeof v === 'string' ? v : undefined);
 
@@ -64,7 +55,7 @@ export default class ContentController {
         }),
     );
     getChallenge = route('getChallenge', (req) => this.challenges.get(req.user as any, idParam(req, 'This challenge does not exist.')));
-    createChallenge = route('createChallenge', (req) => this.challenges.create(req.user as any, req.body), true);
+    createChallenge = route('createChallenge', (req) => this.challenges.create(req.user as any, req.body), CREATED);
     updateChallenge = route('updateChallenge', (req) => this.challenges.update(req.user as any, idParam(req, 'This challenge does not exist.'), req.body));
     setChallengeStatus = route('setChallengeStatus', (req) =>
         this.challenges.setStatus(req.user as any, idParam(req, 'This challenge does not exist.'), req.body?.status),
@@ -91,7 +82,7 @@ export default class ContentController {
     );
     workoutCategories = route('workoutCategories', () => this.library.workoutCategories());
     getWorkout = route('getWorkout', (req) => this.library.getWorkout(req.user as any, idParam(req, 'This workout does not exist.')));
-    createWorkout = route('createWorkout', (req) => this.library.createWorkout(req.user as any, req.body), true);
+    createWorkout = route('createWorkout', (req) => this.library.createWorkout(req.user as any, req.body), CREATED);
     updateWorkout = route('updateWorkout', (req) => this.library.updateWorkout(req.user as any, idParam(req, 'This workout does not exist.'), req.body));
     deleteWorkout = route('deleteWorkout', (req) => this.library.deleteWorkout(req.user as any, idParam(req, 'This workout does not exist.')));
 
@@ -103,7 +94,7 @@ export default class ContentController {
         }),
     );
     getMeal = route('getMeal', (req) => this.library.getMeal(req.user as any, idParam(req, 'This meal does not exist.')));
-    createMeal = route('createMeal', (req) => this.library.createMeal(req.user as any, req.body), true);
+    createMeal = route('createMeal', (req) => this.library.createMeal(req.user as any, req.body), CREATED);
     updateMeal = route('updateMeal', (req) => this.library.updateMeal(req.user as any, idParam(req, 'This meal does not exist.'), req.body));
     deleteMeal = route('deleteMeal', (req) => this.library.deleteMeal(req.user as any, idParam(req, 'This meal does not exist.')));
 
@@ -112,7 +103,7 @@ export default class ContentController {
         this.plans.listTraining(parseListQuery(req.query, { sorts: PLAN_SORTS, defaultSort: 'date' }), str(req.query.when)),
     );
     getTrainingDay = route('getTrainingDay', (req) => this.plans.getTraining(idParam(req, 'This training day does not exist.')));
-    createTrainingDay = route('createTrainingDay', (req) => this.plans.createTraining(req.user as any, req.body), true);
+    createTrainingDay = route('createTrainingDay', (req) => this.plans.createTraining(req.user as any, req.body), CREATED);
     updateTrainingDay = route('updateTrainingDay', (req) => this.plans.updateTraining(req.user as any, idParam(req, 'This training day does not exist.'), req.body));
     deleteTrainingDay = route('deleteTrainingDay', (req) => this.plans.deleteTraining(req.user as any, idParam(req, 'This training day does not exist.')));
 
@@ -120,7 +111,7 @@ export default class ContentController {
         this.plans.listMeals(parseListQuery(req.query, { sorts: PLAN_SORTS, defaultSort: 'date' }), str(req.query.when)),
     );
     getMealDay = route('getMealDay', (req) => this.plans.getMeals(idParam(req, 'This meal day does not exist.')));
-    createMealDay = route('createMealDay', (req) => this.plans.createMeals(req.user as any, req.body), true);
+    createMealDay = route('createMealDay', (req) => this.plans.createMeals(req.user as any, req.body), CREATED);
     updateMealDay = route('updateMealDay', (req) => this.plans.updateMeals(req.user as any, idParam(req, 'This meal day does not exist.'), req.body));
     deleteMealDay = route('deleteMealDay', (req) => this.plans.deleteMeals(req.user as any, idParam(req, 'This meal day does not exist.')));
 
@@ -134,7 +125,7 @@ export default class ContentController {
         }),
     );
     getArticle = route('getArticle', (req) => this.articles.get(req.user as any, idParam(req, NO_ARTICLE)));
-    createArticle = route('createArticle', (req) => this.articles.create(req.user as any, req.body), true);
+    createArticle = route('createArticle', (req) => this.articles.create(req.user as any, req.body), CREATED);
     updateArticle = route('updateArticle', (req) => this.articles.update(req.user as any, idParam(req, NO_ARTICLE), req.body));
     setArticleStatus = route('setArticleStatus', (req) => this.articles.setStatus(req.user as any, idParam(req, NO_ARTICLE), req.body?.status));
     deleteArticle = route('deleteArticle', (req) => this.articles.remove(req.user as any, idParam(req, NO_ARTICLE)));

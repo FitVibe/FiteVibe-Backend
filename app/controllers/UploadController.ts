@@ -1,9 +1,9 @@
 import crypto from 'crypto';
-import { Request, Response } from 'express';
 import { UploadedFile } from 'express-fileupload';
 import { uploadFile } from '@/infrastructure/minio/minioClient';
 import AuditService from '../services/AuditService';
-import { HttpError, sendError } from '../utils/httpError';
+import { HttpError } from '../utils/httpError';
+import { routeFor } from './route';
 
 const MB = 1024 * 1024;
 
@@ -21,12 +21,15 @@ const KINDS: Record<string, { ext: string; maxBytes: number; matches: (b: Buffer
 
 const FOLDERS = ['challenges', 'workouts', 'meals', 'articles', 'testimonials', 'coaches', 'partners', 'avatars', 'misc'] as const;
 
+const route = routeFor('UploadController');
+
 export default class UploadController {
     constructor(private readonly audit: AuditService) {}
 
     /** POST /api/uploads  (multipart: file, folder?) -> { url, key, contentType, size } */
-    upload = async (req: Request, res: Response): Promise<void> => {
-        try {
+    upload = route(
+        'upload',
+        async (req) => {
             const raw = req.files?.file;
             if (!raw) throw new HttpError(400, 'file_required', 'Send the file in a "file" field.');
             if (Array.isArray(raw)) throw new HttpError(400, 'one_file_only', 'Send one file at a time.');
@@ -48,9 +51,8 @@ export default class UploadController {
             const user = req.user as any;
             await this.audit.record({ actorId: user._id, action: 'file.uploaded', targetType: 'file', targetLabel: key });
 
-            res.status(201).json({ status: 'success', data: { url, key, contentType: file.mimetype, size: file.size } });
-        } catch (error) {
-            sendError(res, error, 'UploadController');
-        }
-    };
+            return { url, key, contentType: file.mimetype, size: file.size };
+        },
+        { status: 201 },
+    );
 }

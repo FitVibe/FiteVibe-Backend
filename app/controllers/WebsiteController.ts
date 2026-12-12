@@ -1,11 +1,10 @@
-import { Request, Response } from 'express';
+import { Response } from 'express';
 import AdminStatsService from '../services/AdminStatsService';
 import ArticleService from '../services/ArticleService';
 import TestimonialService from '../services/TestimonialService';
 import CoachProfileService from '../services/CoachProfileService';
 import PartnerService from '../services/PartnerService';
 import WebsiteService, { CsvFile, MESSAGE_SORTS, SUBSCRIBER_SORTS } from '../services/WebsiteService';
-import { sendError } from '../utils/httpError';
 import { parseListQuery } from '../utils/listQuery';
 import { idParam } from '../utils/validate';
 import { routeFor } from './route';
@@ -46,32 +45,25 @@ export default class WebsiteController {
 
     /* ── Public ─────────────────────────────────────────────────────── */
 
-    contact = async (req: Request, res: Response) => {
-        try {
+    contact = route(
+        'contact',
+        async (req) => {
             await this.website.contact(req.body ?? {});
-            res.status(201).json({ status: 'success', data: { received: true } });
-        } catch (error) {
-            sendError(res, error, 'WebsiteController.contact');
-        }
-    };
+            return { received: true };
+        },
+        { status: 201 },
+    );
 
-    subscribe = async (req: Request, res: Response) => {
-        try {
+    subscribe = route(
+        'subscribe',
+        async (req) => {
             await this.website.subscribe(req.body ?? {});
-            res.status(201).json({ status: 'success', data: { subscribed: true } });
-        } catch (error) {
-            sendError(res, error, 'WebsiteController.subscribe');
-        }
-    };
+            return { subscribed: true };
+        },
+        { status: 201 },
+    );
 
-    landingStats = async (_req: Request, res: Response) => {
-        try {
-            res.setHeader('Cache-Control', 'public, max-age=300');
-            res.json({ status: 'success', data: await this.website.landingStats() });
-        } catch (error) {
-            sendError(res, error, 'WebsiteController.landingStats');
-        }
-    };
+    landingStats = route('landingStats', () => this.website.landingStats(), { cache: 300 });
 
     /** GET /api/site/articles?topic=&language=&prefer=&skip=&limit= */
     articleList = route(
@@ -107,91 +99,36 @@ export default class WebsiteController {
     reorderCoaches = route('reorderCoaches', (req) => this.coaches.reorder(req.user as any, req.body?.ids));
 
     adminPartners = route('adminPartners', () => this.partners.list());
-    createPartner = route('createPartner', (req) => this.partners.create(req.user as any, req.body), { created: true });
+    createPartner = route('createPartner', (req) => this.partners.create(req.user as any, req.body), { status: 201 });
     updatePartner = route('updatePartner', (req) => this.partners.update(req.user as any, idParam(req, NO_PARTNER), req.body));
     reorderPartners = route('reorderPartners', (req) => this.partners.reorder(req.user as any, req.body?.ids));
     deletePartner = route('deletePartner', (req) => this.partners.remove(req.user as any, idParam(req, NO_PARTNER)));
 
     adminTestimonials = route('adminTestimonials', () => this.testimonials.list());
-    createTestimonial = route('createTestimonial', (req) => this.testimonials.create(req.user as any, req.body), { created: true });
+    createTestimonial = route('createTestimonial', (req) => this.testimonials.create(req.user as any, req.body), { status: 201 });
     updateTestimonial = route('updateTestimonial', (req) => this.testimonials.update(req.user as any, idParam(req, NO_TESTIMONIAL), req.body));
     reorderTestimonials = route('reorderTestimonials', (req) => this.testimonials.reorder(req.user as any, req.body?.ids));
     deleteTestimonial = route('deleteTestimonial', (req) => this.testimonials.remove(req.user as any, idParam(req, NO_TESTIMONIAL)));
 
-    overview = async (_req: Request, res: Response) => {
-        try {
-            res.json({ status: 'success', data: await this.stats.overview() });
-        } catch (error) {
-            sendError(res, error, 'WebsiteController.overview');
-        }
-    };
+    overview = route('overview', () => this.stats.overview());
 
-    messages = async (req: Request, res: Response) => {
-        try {
-            const q = parseListQuery(req.query, { sorts: MESSAGE_SORTS, defaultSort: 'newest' });
-            res.json({ status: 'success', data: await this.website.listMessages(q, { view: str(req.query.view) }) });
-        } catch (error) {
-            sendError(res, error, 'WebsiteController.messages');
-        }
-    };
+    messages = route('messages', (req) =>
+        this.website.listMessages(parseListQuery(req.query, { sorts: MESSAGE_SORTS, defaultSort: 'newest' }), { view: str(req.query.view) }),
+    );
+    setMessageStatus = route('setMessageStatus', (req) => this.website.setMessageStatus(idParam(req, NO_MESSAGE), req.body ?? {}));
+    deleteMessage = route('deleteMessage', (req) => this.website.deleteMessage(req.user as any, idParam(req, NO_MESSAGE)));
+    exportMessages = route('exportMessages', async (req, res) =>
+        sendCsv(res, await this.website.exportMessages(req.user as any, { view: str(req.query.view), search: str(req.query.search) })),
+    );
 
-    setMessageStatus = async (req: Request, res: Response) => {
-        try {
-            const id = idParam(req, NO_MESSAGE);
-            res.json({ status: 'success', data: await this.website.setMessageStatus(id, req.body ?? {}) });
-        } catch (error) {
-            sendError(res, error, 'WebsiteController.setMessageStatus');
-        }
-    };
-
-    deleteMessage = async (req: Request, res: Response) => {
-        try {
-            await this.website.deleteMessage(req.user as any, idParam(req, NO_MESSAGE));
-            res.json({ status: 'success', data: { deleted: true } });
-        } catch (error) {
-            sendError(res, error, 'WebsiteController.deleteMessage');
-        }
-    };
-
-    exportMessages = async (req: Request, res: Response) => {
-        try {
-            sendCsv(res, await this.website.exportMessages(req.user as any, { view: str(req.query.view), search: str(req.query.search) }));
-        } catch (error) {
-            sendError(res, error, 'WebsiteController.exportMessages');
-        }
-    };
-
-    subscribers = async (req: Request, res: Response) => {
-        try {
-            const q = parseListQuery(req.query, { sorts: SUBSCRIBER_SORTS, defaultSort: 'newest' });
-            res.json({ status: 'success', data: await this.website.listSubscribers(q, { view: str(req.query.view) }) });
-        } catch (error) {
-            sendError(res, error, 'WebsiteController.subscribers');
-        }
-    };
-
-    unsubscribe = async (req: Request, res: Response) => {
-        try {
-            res.json({ status: 'success', data: await this.website.unsubscribe(req.user as any, idParam(req, NO_SUBSCRIBER)) });
-        } catch (error) {
-            sendError(res, error, 'WebsiteController.unsubscribe');
-        }
-    };
-
-    deleteSubscriber = async (req: Request, res: Response) => {
-        try {
-            await this.website.deleteSubscriber(req.user as any, idParam(req, NO_SUBSCRIBER));
-            res.json({ status: 'success', data: { deleted: true } });
-        } catch (error) {
-            sendError(res, error, 'WebsiteController.deleteSubscriber');
-        }
-    };
-
-    exportSubscribers = async (req: Request, res: Response) => {
-        try {
-            sendCsv(res, await this.website.exportSubscribers(req.user as any, { view: str(req.query.view), search: str(req.query.search) }));
-        } catch (error) {
-            sendError(res, error, 'WebsiteController.exportSubscribers');
-        }
-    };
+    subscribers = route('subscribers', (req) =>
+        this.website.listSubscribers(parseListQuery(req.query, { sorts: SUBSCRIBER_SORTS, defaultSort: 'newest' }), {
+            view: str(req.query.view),
+        }),
+    );
+    unsubscribe = route('unsubscribe', (req) => this.website.unsubscribe(req.user as any, idParam(req, NO_SUBSCRIBER)));
+    deleteSubscriber = route('deleteSubscriber', (req) => this.website.deleteSubscriber(req.user as any, idParam(req, NO_SUBSCRIBER)));
+    exportSubscribers = route('exportSubscribers', async (req, res) =>
+        sendCsv(res, await this.website.exportSubscribers(req.user as any, { view: str(req.query.view), search: str(req.query.search) })),
+    );
 }
